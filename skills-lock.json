@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "fumadocs": {
+      "commit": "78e9252f22a5096a1adfc8c4b148fc26b7c37a5c",
+      "computedHash": "c5bf5adf937b20aaa4365b20ad6df1cc34b5b7b0f57d005e8fc4097d1dff2c84",
+      "skillPath": "skills/fumadocs/SKILL.md",
+      "source": "fuma-nama/fumadocs",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
