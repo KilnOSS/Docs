@@ -21,7 +21,7 @@ export const changelogEntries: KilnChangelogEntry[] = [
     url: `${links.releases}/tag/v0.2.0`,
     versions: [{ name: 'kiln', version: '0.2.0' }],
     tags: ['Pre-release'],
-    content: `Apple Container cleanup parity, commit to image, live read-write folder shares, and the move to KlinOSS/Kiln.
+    content: `Apple Container cleanup parity, commit to image, live read-write folder shares, and the move to KilnOSS/Kiln.
 
 ### Added
 
@@ -38,7 +38,7 @@ export const changelogEntries: KilnChangelogEntry[] = [
 
 - Storage Usage shows **Unused Resources…** and **Build Cache…** for Apple Container as well as the Docker VM, with runtime-specific confirmation copy.
 - Runtime Actions shows **Trim Disk** and **Clean Share Cache** for both runtimes; guest shell, Docker socket/context and Kubernetes remain Docker-only.
-- Moved the project repository to [github.com/KlinOSS/Kiln](${links.github}); the update checker, release feed, documentation links and CI badges point to the new home.
+- Moved the project repository to [github.com/KilnOSS/Kiln](${links.github}); the update checker, release feed, documentation links and CI badges point to the new home.
 - Pause/unpause, rename, live resource limits, CRIU checkpoints, guest shell and network connect/disconnect stay Docker-only because Apple Container exposes no corresponding commands or API, even in upstream 1.8.0.`,
   },
   {
@@ -57,7 +57,7 @@ export const changelogEntries: KilnChangelogEntry[] = [
 - Image tag and push workflows with reference validation.
 - Stop with timeout, kill with allowlisted signals, and per-kind prune for containers, images, networks and volumes on Apple Container and the Docker VM.
 - Performance work: allocation-light log and PTY frame decoding, byte-level log sanitizing, batched terminal parsing, ring scrollback, ASCII-fast row filtering, and typed engine listing serialization.
-- A full user guide, developer guide and engine reference at [KlinOSS/Docs](https://github.com/KlinOSS/Docs).
+- A full user guide, developer guide and engine reference at [KilnOSS/Docs](https://github.com/KilnOSS/Docs).
 - A bundled DMG alongside the ZIP, with SHA-256 checksums for both.
 
 ### Changed

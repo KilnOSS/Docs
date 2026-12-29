@@ -19,8 +19,8 @@ The sidebar has a track dropdown that switches between these tracks and
 swaps the sidebar tree to the selected track. The documentation overview lives
 at `/docs`.
 
-Kiln itself lives at [KlinOSS/Kiln](https://github.com/KlinOSS/Kiln).
-This repository (`KlinOSS/Docs`) holds only the documentation site; the edit
+Kiln itself lives at [KilnOSS/Kiln](https://github.com/KilnOSS/Kiln).
+This repository (`KilnOSS/Docs`) holds only the documentation site; the edit
 links on every page point here.
 
 ## Development
@@ -140,7 +140,7 @@ app icon changes.
   (`src/app/opengraph-image.tsx`) and every docs page
   (`src/app/og/docs/[...slug]/route.tsx`).
 - **Edit on GitHub / View as Markdown** actions on every page, pointing at
-  this repository (`KlinOSS/Docs`).
+  this repository (`KilnOSS/Docs`).
 
 ## Dependencies worth knowing about
 
@@ -175,5 +175,5 @@ npx @fumadocs/cli@latest agent
 
 The last command inspects the project and prints hints about broken links,
 page structure, paragraph length, and features. It can report a false positive
-about the GitHub edit URL: the docs page uses `docsGitConfig` (`KlinOSS/Docs`)
+about the GitHub edit URL: the docs page uses `docsGitConfig` (`KilnOSS/Docs`)
 rather than the Kiln repository in `gitConfig`.

@@ -9,7 +9,7 @@ import { BookOpen, Boxes, CodeXml, FileCode2, FlaskConical, GitPullRequest, Hamm
 Kiln is a small, native macOS project: a SwiftUI shell over a Rust command engine, with no Xcode project file, no Electron, and no always-on daemon. If you are changing code, start here to understand the constraints before the details.
 
 <Callout type="info" title="Source of truth">
-  The repository is [KlinOSS/Kiln](https://github.com/KlinOSS/Kiln) on `main`. The [README](https://github.com/KlinOSS/Kiln/blob/main/README.md) and the code are authoritative; some notes under `docs/` are dated research records and may describe earlier designs. Check [CONTRIBUTING.md](https://github.com/KlinOSS/Kiln/blob/main/CONTRIBUTING.md) before opening a pull request.
+  The repository is [KilnOSS/Kiln](https://github.com/KilnOSS/Kiln) on `main`. The [README](https://github.com/KilnOSS/Kiln/blob/main/README.md) and the code are authoritative; some notes under `docs/` are dated research records and may describe earlier designs. Check [CONTRIBUTING.md](https://github.com/KilnOSS/Kiln/blob/main/CONTRIBUTING.md) before opening a pull request.
 </Callout>
 
 ## Read next
@@ -41,7 +41,7 @@ Kiln is a small, native macOS project: a SwiftUI shell over a Rust command engin
 
 ## Design constraints
 
-These rules come from [CONTRIBUTING.md](https://github.com/KlinOSS/Kiln/blob/main/CONTRIBUTING.md) and shape nearly every review:
+These rules come from [CONTRIBUTING.md](https://github.com/KilnOSS/Kiln/blob/main/CONTRIBUTING.md) and shape nearly every review:
 
 - **The UI stays provider-agnostic.** Output normalization belongs in the Rust engine, not in Swift.
 - **Apple Container stays the default.** Never silently fall back to the Docker provider.

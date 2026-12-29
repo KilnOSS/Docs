@@ -9,14 +9,14 @@ export const docsImageRoute = '/og/docs';
 
 /** The Kiln repository: linked from the navbar, footer, and docs. */
 export const gitConfig = {
-  user: 'KlinOSS',
+  user: 'KilnOSS',
   repo: 'Kiln',
   branch: 'main',
 };
 
 /** The documentation repository this site is built from (Edit on GitHub links). */
 export const docsGitConfig = {
-  user: 'KlinOSS',
+  user: 'KilnOSS',
   repo: 'Docs',
   branch: 'main',
 };

@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     'Kubernetes',
     'Linux virtual machines',
   ],
-  authors: [{ name: 'Kiln contributors', url: 'https://github.com/KlinOSS/Kiln' }],
+  authors: [{ name: 'Kiln contributors', url: 'https://github.com/KilnOSS/Kiln' }],
   openGraph: {
     type: 'website',
     siteName: appName,
