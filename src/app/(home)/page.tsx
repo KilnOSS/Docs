@@ -167,7 +167,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <dl className="self-end border-t border-fd-border text-sm">
+            <dl className="self-center border-t border-fd-border text-sm">
               {specs.map(([label, value]) => (
                 <div
                   key={label}
