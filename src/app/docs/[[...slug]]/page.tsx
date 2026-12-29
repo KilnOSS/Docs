@@ -31,7 +31,13 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const historyUrl = `https://github.com/${docsGitConfig.user}/${docsGitConfig.repo}/commits/${docsGitConfig.branch}/${contentPath}`;
 
   return (
-    <DocsPage toc={toc} full={page.data.full} footer={{ enabled: false }}>
+    <DocsPage
+      toc={toc}
+      full={page.data.full}
+      footer={{ enabled: false }}
+      tableOfContent={{ style: 'clerk' }}
+      tableOfContentPopover={{ style: 'clerk' }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       <div className="flex flex-row gap-2 items-center border-b pb-6">
