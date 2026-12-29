@@ -79,18 +79,18 @@ The **Prune** menu in Storage Usage works on both runtimes. Each entry opens a d
 | **Unused Images…** | Images not used by any container. |
 | **Unused Networks…** | Networks with no containers attached. |
 | **Unused Volumes…** | Volumes not used by any container. |
-| **Unused Resources…** (Docker VM) | Same as `docker system prune -af --volumes`: unused containers, networks, images, build cache, and **volumes**. |
-| **Build Cache…** (Docker VM) | Cached build layers, same as `docker builder prune -af`. |
+| **Unused Resources…** | **Docker VM:** same as `docker system prune -af --volumes` — stopped containers, unused networks, unused images, build cache, and anonymous volumes. **Apple Container:** runs `container prune`, `image prune --all`, `network prune`, and `volume prune`; stopped containers, unused images, unused networks, and anonymous volumes are removed. Every step runs even if one fails, and the error lists all failures. |
+| **Build Cache…** | **Docker VM:** cached build layers, same as `docker builder prune -af`. **Apple Container:** `container builder delete --force`, which deletes the shared builder container and its cache; it is recreated on the next build. |
 
 Kiln never prunes on its own or during a refresh.
 
-Two more Docker VM cleanup actions live in **Runtime Actions**:
+Two more cleanup actions live in **Runtime Actions** for both runtimes:
 
-- **Trim Disk** runs `sudo -n fstrim -av` in the guest so the sparse disk image on your Mac can reuse blocks the guest filesystem no longer needs.
-- **Clean Share Cache** removes the staged read-only bind-mount cache under `~/.kiln/shares` and reports how many entries and bytes were freed. Running containers keep their mounts; the next run stages files again on demand.
+- **Trim Disk** — **Docker VM:** runs `sudo -n fstrim -av` in the guest so the sparse disk image on your Mac can reuse blocks the guest filesystem no longer needs. **Apple Container:** runs `container clean` on every running container to reclaim free blocks in their filesystems; this requires Apple Container **1.4.1 or newer** (older CLIs report an explicit upgrade error, and with no running containers the action just reports nothing to trim).
+- **Clean Share Cache** removes Kiln's staged bind-mount cache under `~/.kiln/shares` and reports how many entries and bytes were freed. This is used by Docker mounts and Apple Compose relative binds; running containers keep their mounts, and the next run stages files again on demand.
 
-<Callout type="warn" title="Some cleanup is Docker VM only">
-  Per-type pruning (stopped containers, unused images, networks, and volumes) works on both runtimes. Trim Disk, Clean Share Cache, full Unused Resources pruning, and Build Cache pruning are available only with the Kiln Docker VM. On Apple Container, use Apple's `container` tools for anything beyond per-type prune.
+<Callout type="warn" title="Apple Container version requirements">
+  Per-type pruning, full Unused Resources pruning, Build Cache pruning, and Clean Share Cache work on both runtimes. Apple Trim Disk requires Apple Container 1.4.1 or newer, and **Commit to Image…** requires 1.6.0 or newer; Kiln returns an explicit `unsupported` error naming the required version instead of falling back to another runtime.
 </Callout>
 
 <Cards>

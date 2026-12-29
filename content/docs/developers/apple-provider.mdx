@@ -26,6 +26,11 @@ Apple Container is the default provider. The engine drives Apple's CLI directly 
 | `stats` | `stats --no-stream --format json <id>` → compact summary line; falls back to table format only if JSON is rejected |
 | `exec`, `exec -it`, `exec-shell` | `exec <id> sh -c <cmd>` one-shot; `exec -it <id> sh [-lc <cmd>]` on a PTY |
 | `build` | `build --platform linux/arm64 -t <tag> [-f <file>] <context>` |
+| `prune` | `container prune`, `image prune --all`, `network prune`, `volume prune`, in that order; every step runs even if an earlier one fails |
+| `prune-build-cache` | `builder delete --force` (deletes the shared builder; recreated on the next build) |
+| `trim` | probes `clean --help` (CLI ≥ 1.4.1), lists running containers with `ls --quiet`, then `clean <id>...`; no running containers prints a message |
+| `clean-shares` | host-only: removes Kiln's staged Compose entries under `~/.kiln/shares` |
+| `commit` | probes `commit --help` (CLI ≥ 1.6.0), then `commit <id> <reference>` |
 
 The boot path probes `system status` first because starting an already-running runtime re-registers launchd services and pays several XPC round trips. A missing or stopped runtime returns a readable error rather than falling through.
 
@@ -34,8 +39,15 @@ The boot path probes `system status` first because starting an already-running r
 The **New container** sheet and Quick Database presets call `launch`:
 
 ```text title="Engine action"
+# legacy positional folder (read-only at /workspace)
 kiln-engine apple launch <name> <image> <preset> <host:guest|""> <network|""> <volume[:/path]|""> <folder|""> [--env KEY=value ... --] [cmd...]
+
+# explicit shares and environment before a mandatory --
+kiln-engine apple launch <name> <image> <preset> <host:guest|""> <network|""> <volume[:/path]|""> \
+  [--share <host>:<target>:<ro|rw> ...] [--env KEY=value ...] -- [cmd...]
 ```
+
+The first token after the volume selects the form: a leading `-` (an option such as `--share` or `--env`) uses the option form, which must end with a bare `--` before the command. Any other value is the legacy read-only `/workspace` folder; a following `--env` block keeps its old shape (Quick Database uses it).
 
 `launch` builds a single `run -d --name <name>` command:
 
@@ -45,9 +57,12 @@ kiln-engine apple launch <name> <image> <preset> <host:guest|""> <network|""> <v
 | port | `host:guest` → `-p 127.0.0.1:<host>:<guest>` (loopback only) |
 | network | `--network <name>`; a single network name, no commas |
 | volume | `--mount type=volume,source=<name>,target=<path>`; target defaults to `/data` and must be absolute |
-| folder | `--mount type=bind,source=<dir>,target=/workspace,readonly`; must be an existing absolute directory without commas or line breaks |
+| folder (legacy) | `--mount type=bind,source=<dir>,target=/workspace,readonly`; must be an existing absolute directory |
+| `--share host:target:ro\|rw` | Repeatable up to 8. Host must be an existing directory passing the shared host-path validation (no `$HOME`, ancestors, `~/.kiln`, `/Volumes` root; no commas or line breaks). Target must be absolute, normalized, not `/`, not `/proc`, `/sys`, `/dev`, `/mnt/kiln`, `/mnt/kiln-rw` or below them, and unique/non-overlapping. `ro` adds `readonly` to the mount; `rw` omits it and is a live host bind. Sensitive subtrees (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gcloud`, `~/Library/Keychains`) are refused for `rw`. |
 | env | `--env KEY=value` pairs before `--`; names must be uppercase letters, digits, and underscores; values cannot contain line breaks |
 | command | appended as the container command (the app uses `sh -c <command>` when the optional command field is set) |
+
+The New Container sheet uses the legacy form for an empty or read-only folder, and the option form with `--share <folder>:/workspace:rw --` when read-write is enabled. Before launching, the sheet shows a destructive confirmation naming the folder.
 
 `run` and `run-published` use the same loopback `publish()` helper. `run-published` on Apple simply adds `-p 127.0.0.1:host:guest`.
 
@@ -86,9 +101,11 @@ The engine only ensures published ports bind to `127.0.0.1`. The app's [Local Do
 
 ## Limitations encoded in the engine
 
-- No checkpoints, Kubernetes, Docker socket/context, volume archives, container import, full system prune, build-cache prune, trim, clean shares, guest shell, live read-write shares, pause/unpause, rename, live resource limits, commit-to-image, or network connect/disconnect.
-- `copy`, `launch`, `disk json`, and per-container CPU/memory presets are Apple-only. `container-import`, `volume-import`, `volume-export`, `prune`, `prune-build-cache`, `trim`, `clean-shares`, `socket`, `context`, `pause`, `unpause`, `rename`, `update-limits`, `commit`, `network-connect`, `network-disconnect`, and all `k8s-*`/`checkpoint-*` actions return explicit "only available with the Kiln Docker VM / Apple Container" errors.
-- `prune-resource`, registry login/logout, tag/push, and `inspect-resource` work on Apple Container as well as Docker.
+- No checkpoints, Kubernetes, Docker socket/context, volume archives, container import, guest shell, pause/unpause, rename, live resource limits, or network connect/disconnect. Apple Container exposes no CLI or API for these, even in upstream 1.8.0; Kiln reports them as Docker-only rather than emulating them.
+- `trim` and `commit` depend on newer Apple Container subcommands. The engine probes `container clean --help` and `container commit --help` first; on older CLIs (below 1.4.1 for `clean`, below 1.6.0 for `commit`, including 1.3.1 where they look like missing plugins) it returns an `unsupported:` error naming the required version instead of calling the command.
+- `prune` on Apple runs four per-kind commands and continues through failures; if any step fails, the error lists every failed step.
+- `copy`, `launch`, `disk json`, and per-container CPU/memory presets are Apple-only. `container-import`, `volume-import`, `volume-export`, `socket`, `context`, `pause`, `unpause`, `rename`, `update-limits`, `network-connect`, `network-disconnect`, and all `k8s-*`/`checkpoint-*` actions return explicit "only available with the Kiln Docker VM / Apple Container" errors.
+- `prune-resource`, `prune`, `prune-build-cache`, `trim`, `clean-shares`, `commit`, registry login/logout, tag/push, and `inspect-resource` work on Apple Container as well as Docker.
 - Timestamps on logs are Docker-only.
 - `build` pins `linux/arm64`.
 

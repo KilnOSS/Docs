@@ -26,9 +26,9 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="A feature says it is only available on the other runtime">
-  Some actions are runtime-specific by design. Docker-only: pause/unpause, rename, live resource limits, commit to image, network connect/disconnect, full prune, build-cache prune, trim, clean share cache, volume archives, container import, socket/context, checkpoints, Kubernetes, and the guest shell. Apple-only: `copy`, per-container CPU/memory presets, and `launch`. See the [capability matrix](/docs/user/providers#capability-matrix).
+  Some actions are runtime-specific by design. Docker-only: pause/unpause, rename, live resource limits, network connect/disconnect, volume archives, container import, socket/context, checkpoints, Kubernetes, and the guest shell. Apple-only: `copy`, per-container CPU/memory presets, and `launch`. See the [capability matrix](/docs/user/providers#capability-matrix).
 
-  Per-type prune (stopped containers, unused images, networks, volumes) works on both runtimes.
+  Per-type prune, full Unused Resources prune, Build Cache prune, Trim Disk, Clean Share Cache, and Commit to Image work on both runtimes. Apple Trim Disk needs Apple Container 1.4.1+ and Commit to Image needs 1.6.0+; upgrade the `container` CLI if Kiln reports `unsupported`.
 </Accordion>
 
 <Accordion title="A batch action was rejected">
@@ -71,6 +71,8 @@ The category tells you whether to fix state, correct your input, or read the und
 
 <Accordion title="A bind mount is empty or read-only">
   On Docker, bind mounts are copied to a staged share and mounted read-only by default. For live read-write access, add the folder under **Settings → Live file shares**, save, and restart the VM.
+
+  On Apple Container, the shared folder in the New container sheet is read-only by default. Turn on **Read-write access** and confirm the folder in the warning to make `/workspace` a live read-write bind mount. In Apple Compose files, bind mounts default to read-only; an explicit `:rw` on an absolute path is a live host bind, while a relative `:rw` path is a staged copy.
 
   Relative paths inside Compose projects resolve because Kiln stages the whole project directory into the guest.
 </Accordion>

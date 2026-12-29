@@ -43,12 +43,14 @@ For reply envelopes, limits, error codes, streaming frames, and PTY frames see [
 | `run` | ✓ | ✓ |
 | `run-published` | ✓ | ✓ (via host-side forward) |
 | `launch`, `copy`, `disk json` | ✓ | — |
-| `pause`, `unpause`, `rename`, `update-limits`, `commit` | — | ✓ |
+| `pause`, `unpause`, `rename`, `update-limits` | — | ✓ |
+| `commit` | ✓ (CLI 1.6.0+) | ✓ |
 | `network-connect`, `network-disconnect` | — | ✓ |
 | `exec`, `exec -it`, `exec-shell` | ✓ | ✓ |
-| `guest-shell`, `disk` (text), `trim` | — | ✓ |
+| `guest-shell`, `disk` (text) | — | ✓ |
+| `trim` | ✓ (CLI 1.4.1+) | ✓ |
 | `prune-resource` | ✓ | ✓ |
-| `prune`, `prune-build-cache`, `clean-shares` | — | ✓ |
+| `prune`, `prune-build-cache`, `clean-shares` | ✓ | ✓ |
 | `logs`, `logs-follow`, `stats`, `dashboard` | ✓ | ✓ |
 | `usage` | ✓ | ✓ |
 | `socket`, `socket-stop`, `context` | — | ✓ |
@@ -72,7 +74,7 @@ For reply envelopes, limits, error codes, streaming frames, and PTY frames see [
 | `pause`, `unpause` | `<id>` | **Docker only.** Runs `docker pause` / `docker unpause`. Forwards stay in place, so connections queue until unpause. |
 | `rename` | `<id> <new-name>` | **Docker only.** Renames the container (name validated as up to 128 chars, starting alphanumeric, then letters, digits, `_`, `.`, `-`) and updates the forward ledger to the new name. |
 | `update-limits` | `<id> <cpus> <memoryMiB>` | **Docker only.** Validates CPU count (`1–64` whole CPUs) and memory (`16–65536` MiB), then runs `docker update --cpus <cpus> --memory <memoryMiB>m <id>`. |
-| `commit` | `<id> <reference>` | **Docker only.** Runs `docker commit <id> <reference>` and returns `Created image <reference> from <id>: <id>`. |
+| `commit` | `<id> <reference>` | **Docker:** runs `docker commit <id> <reference>` and returns `Created image <reference> from <id>: <id>`. **Apple:** probes `container commit --help` (requires Apple Container 1.6.0+; older CLIs return `unsupported:` naming the version), then runs `container commit <id> <reference>` and returns `Created image <reference> from <id>` (with runtime output appended when non-empty). |
 
 ## Images
 
@@ -107,10 +109,14 @@ Both run detached (`--name <name>`, `-d`) and add `--add-host host.docker.intern
 ### `launch` (Apple only)
 
 ```text
+# legacy positional folder (read-only at /workspace)
 launch <name> <image> <small|balanced|default> <port> <network> <volume> <folder> [--env KEY=value ... --] [command...]
+
+# explicit shares and environment before a mandatory --
+launch <name> <image> <small|balanced|default> <port> <network> <volume> [--share <host>:<target>:<ro|rw> ...] [--env KEY=value ...] -- [command...]
 ```
 
-A structured wrapper around `container run -d`. Use empty strings for unused fields in the fixed positions.
+A structured wrapper around `container run -d`. Use empty strings for unused fields in the fixed positions. When the token after `volume` starts with `-`, the option form applies and a bare `--` is required before the container command.
 
 | Field | Rule |
 | --- | --- |
@@ -118,9 +124,10 @@ A structured wrapper around `container run -d`. Use empty strings for unused fie
 | `port` | Empty or `host:guest`; publishes `127.0.0.1:<host>:<guest>`. |
 | `network` | Empty or a single network name (no commas). |
 | `volume` | Empty, `<name>` (mounted at `/data`), or `<name>:<absolute-target>`. Name must not contain `,`, `/`, or `:`; target must start with `/` and contain no `,`, `:`, or line breaks. |
-| `folder` | Empty or an existing absolute host directory (no commas or line breaks); mounted read-only at `/workspace` as `type=bind,source=<folder>,target=/workspace,readonly`. |
-| Environment | If the first optional token is `--env`, options continue as `--env KEY=value` pairs and must end with a bare `--`. Keys use uppercase letters, digits (not first), and `_`; values cannot contain line breaks. |
-| Command | Everything after `--` (or all trailing tokens when no `--env` block) is appended as the container command. |
+| `folder` (legacy) | Empty or an existing absolute host directory; mounted read-only at `/workspace` as `type=bind,source=<folder>,target=/workspace,readonly`. Shares the same host validation as `--share`. |
+| `--share <host>:<target>:<ro\|rw>` | Repeatable up to 8. Split from the right so a colon in the host path is allowed. Host must be an existing directory passing the shared host-path validation (no `$HOME`, ancestors, `~/.kiln`, `/Volumes` root; no commas or line breaks). Target must be absolute, normalized, not `/`, not `/proc`, `/sys`, `/dev`, `/mnt/kiln`, `/mnt/kiln-rw` or below them, and targets cannot be duplicate or nested. `rw` mounts without `readonly`, making it a live host bind; sensitive subtrees (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gcloud`, `~/Library/Keychains`) are refused for `rw`. |
+| Environment | `--env KEY=value` pairs before `--`. Keys use uppercase letters, digits (not first), and `_`; values cannot contain line breaks. |
+| Command | Everything after `--` (or all trailing tokens in the legacy form when no `--env` block precedes them) is appended as the container command. |
 
 ### Exec and shells
 
@@ -167,11 +174,11 @@ The container ID is passed as the runtime ID for the marked side (`<id>:<path>`)
 | --- | --- | --- | --- |
 | `disk` | none | both | **Apple:** `container system df` table (`output`). **Docker:** `docker system df` inside the guest. |
 | `disk json` | `json` | Apple only | `container system df --format json`, projected into fixed rows for images, containers, and volumes with `items` plus an `output` summary. Docker refuses. |
-| `trim` | none | Docker only | Runs `sudo -n fstrim -av` in the guest to discard free blocks. |
+| `trim` | none | both | **Docker:** runs `sudo -n fstrim -av` in the guest to discard free blocks. **Apple:** probes `container clean --help` (requires CLI 1.4.1+; older CLIs return `unsupported:` naming the version), lists running containers with `container ls --quiet`, and runs `container clean <id>...`. With no running containers it returns `No running containers to trim.` |
 | `prune-resource` | `<container\|image\|network\|volume>` | both | Per-kind cleanup. **Apple:** `container prune` / `image prune --all` / `network prune` / `volume prune`. **Docker:** `container prune -f` / `image prune -af` / `network prune -f` / `volume prune -af`. The UI asks for a separate destructive confirmation per kind. |
-| `prune` | none (no arguments) | Docker only | Runs `docker system prune -af --volumes`. Removes unused containers, images, networks, build cache, and **volumes**. Destructive; never run as part of a refresh. |
-| `prune-build-cache` | none (no arguments) | Docker only | Runs `docker builder prune -af`. |
-| `clean-shares` | none | Docker only | Removes the staged bind-mount cache under `~/.kiln/shares` and reports entries and bytes reclaimed. Running containers are unaffected; the next mount restages on demand. |
+| `prune` | none (no arguments) | both | **Docker:** runs `docker system prune -af --volumes` (unused containers, images, networks, build cache, anonymous volumes). **Apple:** runs `container prune`, `image prune --all`, `network prune`, and `volume prune` in order; every step runs even if one fails, the outputs are combined, and any failures are reported together. Destructive; never run as part of a refresh. |
+| `prune-build-cache` | none (no arguments) | both | **Docker:** runs `docker builder prune -af`. **Apple:** runs `container builder delete --force`; the shared builder container is recreated on the next build. |
+| `clean-shares` | none | both | Removes the staged bind-mount cache under `~/.kiln/shares` and reports entries and bytes reclaimed. Running containers are unaffected; the next mount restages on demand. Used by Docker mounts and Apple Compose relative binds. |
 
 ## Docker API socket and context
 

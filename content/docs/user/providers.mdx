@@ -31,7 +31,9 @@ What you can do on Apple Container:
 - Create volumes and networks, including networks with an explicit IPv6 subnet.
 - Copy files between your Mac and a container (`copy` is Apple-only because Docker's host paths sit on the Mac side of the VM).
 - Run Compose projects that fit the supported subset: `config`, `up`, `ps`, `stop`, `down`.
-- Publish ports on `127.0.0.1` only, with per-container CPU/memory presets, volumes at `/data`, and a read-only shared folder at `/workspace`.
+- Publish ports on `127.0.0.1` only, with per-container CPU/memory presets, volumes at `/data`, and a shared folder at `/workspace`. The folder is read-only by default; read-write access is per launch and asks for a destructive confirmation naming the folder.
+- Per-type prune, **Unused Resources…** cleanup (stopped containers, unused images, networks and anonymous volumes), **Build Cache…** (deletes the shared builder container; recreated on the next build), **Trim Disk** (requires Apple Container 1.4.1+), and **Clean Share Cache**.
+- **Commit to Image…** from a container row (requires Apple Container 1.6.0+).
 
 Start or stop the runtime from the sidebar runtime menu (`⋯` → **Start Runtime** / **Stop Runtime**).
 
@@ -44,12 +46,12 @@ Defaults are **2 vCPUs, 2 GiB RAM, and a sparse 32 GiB disk**, adjustable betwee
 Docker-only features in Kiln:
 
 - The full Compose workflow: `up`, `stop`, `ps`, `config`, `pull`, `down`, `logs`, `build`, `top`, `images`, `port`.
-- Volume export/import, container filesystem import, container filesystem checkpoints, and Docker build-cache pruning.
-- Pause/unpause, rename, live CPU/memory limits, and commit-to-image on containers.
+- Volume export/import, container filesystem import, and container filesystem checkpoints.
+- Pause/unpause, rename, and live CPU/memory limits on containers.
 - Connecting and disconnecting containers on a network from the Networks row menu.
-- Full Docker cleanup: `docker system prune` (including volumes), build-cache prune, **Trim Disk**, and **Clean Share Cache**.
+- Docker-specific cleanup: `docker system prune -af --volumes`, `docker builder prune -af`, and VM disk trim (`fstrim`).
 - The opt-in Docker API socket at `~/.kiln/docker.sock` and a `kiln` Docker context that never replaces your active context.
-- Live read-write file shares into the guest (up to eight folders).
+- Live read-write file shares into the guest configured as persistent roots (up to eight folders). Apple Container instead grants read-write per container at launch.
 - Single-node Kubernetes (k3s), including Pods, Services, pod logs, kubeconfig, and port forwarding. Installing k3s itself is an engine command (`kiln-engine docker k8s-enable`); the app has **Start Kubernetes**, **Stop Kubernetes**, and **Kubeconfig…**.
 - A guest shell into the Linux VM itself.
 
@@ -83,12 +85,13 @@ They support cloning, portable export/import (`.kiln-machine`), offline disk sna
 | Container filesystem import as image | No | Yes |
 | Volume export / import | No | Yes |
 | Per-type prune (stopped containers, unused images, networks, volumes) | Yes | Yes |
-| Full system prune, build-cache prune, trim disk, clean share cache | No | Yes |
-| Pause/unpause, rename, live resource limits, commit to image | No | Yes |
+| Full system prune, build-cache prune, trim disk, clean share cache | Yes (trim needs CLI 1.4.1+) | Yes |
+| Pause/unpause, rename, live resource limits | No | Yes |
+| Commit to image | Yes (needs CLI 1.6.0+) | Yes |
 | Connect/disconnect a container on a network | No (use Compose) | Yes |
 | Compose | Subset: config, up, ps, stop, down | Full project workflow |
 | Docker API socket and `kiln` context | No | Yes |
-| Live read-write file shares | No | Yes |
+| Live read-write file shares | Yes — per-launch folder at `/workspace` | Yes — up to eight configured roots |
 | Checkpoints (CRIU) | No | Yes |
 | Kubernetes (k3s) | No | Yes |
 | Guest shell | No | Yes |

@@ -30,7 +30,7 @@ The options differ by runtime:
 - **Preset:** `Small` (1 CPU, 256 MiB), `Balanced` (2 CPUs, 512 MiB), or `Apple defaults`. Use Apple defaults for memory-heavy builds and services.
 - **Network:** optionally attach the container to a named network.
 - **Volume at `/data`:** optionally mount a named volume at `/data`.
-- **Share folder…:** mount a host folder read-only at `/workspace`. The container can read every file in it.
+- **Share folder…:** mount a host folder at `/workspace`. By default it is read-only, so the container can read every file in it. Turn on **Read-write access** to make it a live read-write mount; Kiln shows a destructive confirmation naming the folder before running, and refuses sensitive directories such as `~/.ssh` for read-write.
 - **Local TCP port:** a mapping such as `8080:80`, published on `127.0.0.1` only.
 - **Optional shell command:** appended to the launch command as `sh -c "<command>"`.
 
@@ -76,7 +76,7 @@ Each container row has a `⋯` menu with the actions valid for its current state
 | **Inspect** | Shows the runtime's raw data for the selected container, image, volume, or network in a copyable view. |
 | **Rename…** | Docker VM only. Gives a stopped or running container a new name. |
 | **Resource Limits…** | Docker VM only. Changes CPU and memory limits without recreating the container. |
-| **Commit to Image…** | Docker VM only. Saves the container's current filesystem as a new image. |
+| **Commit to Image…** | Saves the container's current filesystem as a new image. Apple Container requires CLI 1.6.0 or newer; older CLIs return an upgrade error. |
 | **Manage Checkpoints…** | Docker VM only. Creates and restores CRIU checkpoints. See [Checkpoints](/docs/user/checkpoints). |
 | **Copy ID** | Copies the runtime identifier for use in CLI commands. |
 | **Remove…** | Asks for confirmation, then deletes the container. It never forces removal, so stop a running container first. |

@@ -52,7 +52,7 @@ Supported service keys include `image`, `container_name`, `command`, `entrypoint
 - Only `image`-based services are supported. There's no `build`.
 - There's no `deploy`, `profiles`, `secrets`, `configs`, or Compose watch.
 - Published ports bind to loopback only.
-- Relative bind mounts go through the same read-only share mechanism as other Apple containers.
+- Bind mounts default to read-only unless the file explicitly sets `:rw`. Relative paths are staged into `~/.kiln/shares`; an absolute `:rw` path is a live host bind. For a live read-write project folder, launch containers from the New container sheet with **Read-write access** enabled, or use an absolute `:rw` path.
 - Images must be `linux/arm64`. Rosetta is never used.
 
 Kiln records project state in `~/.kiln/compose/<project>.json`, which is how `stop` and `down` know which resources belong to the project.
@@ -61,7 +61,7 @@ Kiln records project state in `~/.kiln/compose/<project>.json`, which is how `st
 </Tabs>
 
 <Callout type="warn" title="The two Compose engines aren't interchangeable">
-  A file that works on the Docker VM can be rejected by the Apple subset if it uses `build`, `deploy`, or other unsupported keys. On Apple Container, bind mounts are read-only; on the Docker VM, folders configured under Live file shares are read-write.
+  A file that works on the Docker VM can be rejected by the Apple subset if it uses `build`, `deploy`, or other unsupported keys. On Apple Container, bind mounts are read-only unless the file explicitly sets `:rw` (absolute `:rw` paths are live; relative ones are staged copies). On the Docker VM, folders configured under Live file shares are read-write.
 </Callout>
 
 ## Run a project
@@ -127,7 +127,7 @@ Open the **Compose** sheet, choose that folder, name the project `compose-demo`,
 - **`up` refuses the project on Docker:** make sure the Docker VM is running, the project folder isn't your home directory or one of its parents, and the folder is under 2 GiB.
 - **Apple Container rejects a key or verb:** the file uses something outside the Apple subset. Run the project on the Docker VM instead, or remove the unsupported keys.
 - **A port is already in use:** stop whatever owns the port, or map a different host port in `ports:`. Check with `lsof -nP -iTCP:<port> -sTCP:LISTEN` or the **Open Ports** panel.
-- **A bind mount is empty or read-only:** on Docker, mounts start as staged read-only copies. For live read-write access, add the folder under **Settings → Live file shares**, save, and restart the VM. On Apple Container, bind mounts are always read-only.
+- **A bind mount is empty or read-only:** on Docker, mounts start as staged read-only copies. For live read-write access, add the folder under **Settings → Live file shares**, save, and restart the VM. On Apple Container, Compose bind mounts are read-only unless the file explicitly sets `:rw`; absolute `:rw` paths are live host binds, while relative ones are staged copies. For a live read-write folder outside Compose, use the New container sheet's **Read-write access** toggle.
 
 <Cards>
   <Card icon={<FileCode2 />} title="docker-provider internals" description="Staging, port forwarding, and share rewriting behind Compose." href="/docs/developers/docker-provider" />

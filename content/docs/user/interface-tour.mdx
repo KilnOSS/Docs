@@ -30,8 +30,8 @@ Kiln is one native window. The sidebar switches between resource pages, the tool
 
 At the bottom of the sidebar, the runtime card shows the selected provider (Apple Container or Kiln Docker VM) and whether it's connected. The `⋯` button next to it opens **Runtime Actions**:
 
-- **Storage Usage** and **Open Ports** for both runtimes.
-- For the Docker VM: **Open Guest Shell**, **Start/Stop Docker Socket**, **Create Docker Context**, **Trim Disk**, **Clean Share Cache**, and **Start/Stop Kubernetes**.
+- **Storage Usage**, **Open Ports**, **Trim Disk**, and **Clean Share Cache** for both runtimes.
+- For the Docker VM only: **Open Guest Shell**, **Start/Stop Docker Socket**, **Create Docker Context**, and **Start/Stop Kubernetes**.
 - **Start Runtime** and **Stop Runtime…** at the bottom.
 
 Toggle the sidebar with `⌃⌘S`.
@@ -59,7 +59,7 @@ The row menu (`⋯` or right-click) holds actions for that resource:
 
 | Resource | Row actions |
 | --- | --- |
-| **Containers** | Start / Stop, Restart, Stop with Timeout…, Kill…, Run Shell Command…, Live Resource Usage…, Open HTTP/HTTPS Domain (when enabled), Export Filesystem…, Logs, Inspect, Copy ID, Remove…. Running Docker containers also get Pause / Unpause; Docker containers also get Rename…, Resource Limits…, Commit to Image…, and Manage Checkpoints… |
+| **Containers** | Start / Stop, Restart, Stop with Timeout…, Kill…, Run Shell Command…, Live Resource Usage…, Open HTTP/HTTPS Domain (when enabled), Export Filesystem…, Logs, Inspect, Commit to Image…, Copy ID, Remove…. Running Docker containers also get Pause / Unpause; Docker containers also get Rename…, Resource Limits…, and Manage Checkpoints… |
 | **Images** | Run, Tag Image…, Push Image…, Save Image…, Inspect, Copy ID, Remove… |
 | **Volumes** | Export Volume… and Import into Volume… (Docker VM only), Inspect, Copy ID, Remove… |
 | **Networks** | Connect Container… and Disconnect Container… (Docker VM only), Inspect, Copy ID, Remove… |
