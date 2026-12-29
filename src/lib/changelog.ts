@@ -8,71 +8,65 @@ export interface KilnChangelogEntry extends ChangelogEntry {
 
 /**
  * Transcribed from the Kiln repository's CHANGELOG.md (Keep a Changelog
- * format) and the v0.1.0 GitHub release notes. Keeping the data in the repo
+ * format) and GitHub release notes. Keeping the data in the repo
  * means the docs build never depends on a network fetch (the Kiln repository
  * is private, so `@fumadocs/changelog/github` cannot read its releases without
  * a token).
  */
 export const changelogEntries: KilnChangelogEntry[] = [
   {
-    id: 'unreleased',
-    title: 'Unreleased',
-    date: new Date('2026-12-26T00:00:00Z'),
-    url: links.changelogFile,
-    tags: ['Work in progress'],
-    content: `Work after the first snapshot.
+    id: 'v0.2.0',
+    title: '0.2.0 — Apple Container cleanup and live shares',
+    date: new Date('2026-12-29T00:00:00Z'),
+    url: `${links.releases}/tag/v0.2.0`,
+    versions: [{ name: 'kiln', version: '0.2.0' }],
+    tags: ['Pre-release'],
+    content: `Apple Container cleanup parity, commit to image, live read-write folder shares, and the move to KlinOSS/Kiln.
 
 ### Added
 
-- Menu-bar commands backed by \`FocusedValue\`: New (⌘N), Refresh (⌘R), Storage Usage (⌘⇧D) and Stop Runtime.
-- Native row context menu with a double-click primary action on the container table.
-- Sortable table columns and persisted runtime/resource/sort selection.
-- Storage usage summary (\`container system df\` / \`docker system df\`) in the runtime menu.
-- Docker container CPU/memory limits are shown as a subtitle under each container name.
-- Engine actions: Apple \`copy\` between host and container paths, \`disk json\` with normalized storage fields, and \`kill\` for both providers.
-- Optional \`~/.kiln/vm.json\` to tune the Docker VM's CPUs (1-8) and memory (1-8 GiB).
-- A fast SSH readiness probe when the Docker VM is already running.
-- A Kiln menu with Refresh (⌘R), Storage Usage (⌘⇧D), runtime actions and Compose; ⌘1-⌘4 switch pages; the sidebar can be toggled and remembers its state.
-- Grouped, sectioned New Container sheet with a glass action bar on macOS 26.
-- Structured engine error codes (\`not-found\`, \`in-use\`, \`running\`, \`timeout\`, \`invalid\`, \`runtime\`) beside the human message.
-- \`stop <id> [seconds]\` and Docker \`logs --timestamps\`.
-- A ⌘K command palette backed by one command registry, plus Docker published ports in the run sheet.
-- A Kiln-owned Docker API socket (\`~/.kiln/docker.sock\`, 0600 in a 0700 directory) exposed through SSH stream-local forwarding, with controls in the runtime menu.
-- A native menu-bar extra and a Settings window for Docker VM resources.
-- Host folder sharing into the Docker guest over read-only 9p, with path validation and content-addressed staging.
-- A native storage usage sheet with per-resource rows and capacity bars.
-- New containers default to the Small preset (1 CPU, 256 MiB), which measured faster to start and uses less memory than Apple's defaults.
-- Removable \`Runtime\` and \`Resource\` community files: \`SECURITY.md\`, \`CODE_OF_CONDUCT.md\`, \`SUPPORT.md\`, \`CHANGELOG.md\`, \`CONTRIBUTING.md\`, GitHub issue/PR templates and a CI workflow, plus project docs under \`docs/\`.
-- App source layout split into \`app/Sources\` (\`KilnApp.swift\`, \`Workspace.swift\`, \`Inventory.swift\`, \`Models/\`, \`Views/\`), \`app/Tests\` and \`app/Info.plist\`.
-- Public GitHub repository at [github.com/ranveersoni98/Kiln](${links.github}), with \`v0.1.0\` available as a pre-release developer build.
-- On-demand update checker: the app checks the GitHub releases page when asked and never installs an update silently.
+- Apple Container cleanup parity in the engine and app:
+  - **Unused Resources…** runs \`container prune\`, \`image prune --all\`, \`network prune\`, and \`volume prune\`. Every step runs even if an earlier one fails, and the error lists all failures.
+  - **Build Cache…** runs \`container builder delete --force\`; the shared builder container is recreated on the next build.
+  - **Trim Disk** runs \`container clean\` for every running container. It requires Apple Container 1.4.1+ and returns a clear upgrade error on older CLIs.
+  - **Clean Share Cache** now works for both runtimes and removes Kiln's staged Compose shares under \`~/.kiln/shares\`.
+- Apple Container **Commit to Image…** via \`container commit\`, available from the container row menu, context menu and command palette. It requires Apple Container 1.6.0+ and returns a clear upgrade error on older CLIs.
+- Live read-write host folder for Apple containers: the New Container sheet adds a **Read-write access** toggle for \`/workspace\` and asks for a destructive confirmation naming the folder. The engine accepts repeatable \`--share <host>:<target>:<ro|rw>\` options (up to 8, no overlapping or runtime targets, shared host-path validation, and sensitive key directories refused for read-write). The legacy positional folder stays read-only at \`/workspace\`.
+- Engine \`launch\` supports \`--share\` alongside \`--env\` before the mandatory \`--\`.
 
 ### Changed
 
-- Source layout moved from \`macOS/\` and \`Tests/\` to \`app/Sources/\`, \`app/Tests/\` and \`app/Info.plist\`.
-- The engine no longer copies child output when it is already valid UTF-8, streams Docker JSON lines into rows instead of building an intermediate array, and writes port bindings without per-port strings.
-- The window no longer forces an orange tint; controls follow the macOS accent color.
-- Docker listings are mapped row by row; Apple listings parse the array once.
-- Engine unit tests grew from 6 to 25 (removal mapping, multi-port details, per-resource rows, resource limits, bounded output, lossless text, VM config and readiness, log options, error codes).
-- Inventory sharing is waiter-counted, listing and action timeouts are separate, and retained result text is capped at 512 KiB.
+- Storage Usage shows **Unused Resources…** and **Build Cache…** for Apple Container as well as the Docker VM, with runtime-specific confirmation copy.
+- Runtime Actions shows **Trim Disk** and **Clean Share Cache** for both runtimes; guest shell, Docker socket/context and Kubernetes remain Docker-only.
+- Moved the project repository to [github.com/KlinOSS/Kiln](${links.github}); the update checker, release feed, documentation links and CI badges point to the new home.
+- Pause/unpause, rename, live resource limits, CRIU checkpoints, guest shell and network connect/disconnect stay Docker-only because Apple Container exposes no corresponding commands or API, even in upstream 1.8.0.`,
+  },
+  {
+    id: 'v0.1.1',
+    title: '0.1.1 — Container operations',
+    date: new Date('2026-12-28T00:00:00Z'),
+    url: `${links.releases}/tag/v0.1.1`,
+    versions: [{ name: 'kiln', version: '0.1.1' }],
+    tags: ['Pre-release'],
+    content: `Container operations, Apple/Docker parity, engine and UI performance work, and a bundled DMG.
 
-### Fixed
+### Added
 
-- Resource limits no longer crowd the Address/Ports column and truncate it; they render as a subtitle.
-- \`kiln-engine apple logs\` with no container id no longer panics; it returns a structured \`invalid\` error.
-- The row action menu no longer shows a redundant disclosure chevron.
-- Removal now carries the resource kind from the reviewed row instead of reading the sidebar at execution time, so the confirmed item is the deleted one.
-- Copy ID copies the runtime id, not the table's composite identifier.
-- Stale \`qmp.sock\`/\`vm.pid\` state is cleared before starting the Docker VM, and a missing backing image now fails with an actionable message.
-- Guest provisioning uses an atomic, checksum-verified download with a temp-file trap and refreshes \`seed.iso\` when the SSH key rotates.
+- Container operations across the workspace: pause/unpause, rename, live CPU/memory limit updates, commit to image, registry login/logout, and network connect/disconnect.
+- Resource inspect for containers, images, networks and volumes on both providers.
+- Image tag and push workflows with reference validation.
+- Stop with timeout, kill with allowlisted signals, and per-kind prune for containers, images, networks and volumes on Apple Container and the Docker VM.
+- Performance work: allocation-light log and PTY frame decoding, byte-level log sanitizing, batched terminal parsing, ring scrollback, ASCII-fast row filtering, and typed engine listing serialization.
+- A full user guide, developer guide and engine reference at [KlinOSS/Docs](https://github.com/KlinOSS/Docs).
+- A bundled DMG alongside the ZIP, with SHA-256 checksums for both.
 
-### Removed
+### Changed
 
-- Nothing yet.
+- Apple Container and Docker VM providers share the expanded container, image, network and volume actions where the runtime supports them.
 
 ### Security
 
-- Engine commands are now capped in time (600 s) and output (512 KiB), and the UI can cancel an in-flight engine call.`,
+- The app is signed with Apple Development and not notarized, so Gatekeeper blocks it on another Mac. Verify the SHA-256 checksum before opening.`,
   },
   {
     id: 'v0.1.0',

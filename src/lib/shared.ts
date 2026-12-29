@@ -9,7 +9,7 @@ export const docsImageRoute = '/og/docs';
 
 /** The Kiln repository: linked from the navbar, footer, and docs. */
 export const gitConfig = {
-  user: 'ranveersoni98',
+  user: 'KlinOSS',
   repo: 'Kiln',
   branch: 'main',
 };

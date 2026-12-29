@@ -24,14 +24,14 @@ Kiln runs on Apple Silicon Macs only. You can download a pre-release build from 
 
 ## Install a pre-release build
 
-Kiln publishes pre-release developer builds on the [GitHub releases page](https://github.com/ranveersoni98/Kiln/releases). Tagged releases (`v*`) attach a ZIP and a DMG.
+Kiln publishes pre-release developer builds on the [GitHub releases page](https://github.com/KlinOSS/Kiln/releases). Tagged releases (`v*`) attach a ZIP and a DMG.
 
 <Steps>
 <Step>
 
 ### Download the latest release
 
-Open [github.com/ranveersoni98/Kiln/releases](https://github.com/ranveersoni98/Kiln/releases) and pick the latest `v*` release. Its notes explain the signing status for that build.
+Open [github.com/KlinOSS/Kiln/releases](https://github.com/KlinOSS/Kiln/releases) and pick the latest `v*` release. Its notes explain the signing status for that build.
 
 </Step>
 <Step>
@@ -63,7 +63,7 @@ If you want Docker features, switch the runtime picker to **Kiln Docker VM** and
 Use this path if you want to run unreleased changes or contribute. The script builds the release Rust engine, compiles the Swift app, bundles the helper, signs both, and verifies the signature.
 
 ```sh title="Terminal"
-git clone https://github.com/ranveersoni98/Kiln.git
+git clone https://github.com/KlinOSS/Kiln.git
 cd Kiln
 ./build.sh
 open .build/Kiln.app

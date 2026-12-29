@@ -19,7 +19,7 @@ The sidebar has a track dropdown that switches between these tracks and
 swaps the sidebar tree to the selected track. The documentation overview lives
 at `/docs`.
 
-Kiln itself lives at [ranveersoni98/Kiln](https://github.com/ranveersoni98/Kiln).
+Kiln itself lives at [KlinOSS/Kiln](https://github.com/KlinOSS/Kiln).
 This repository (`KlinOSS/Docs`) holds only the documentation site; the edit
 links on every page point here.
 

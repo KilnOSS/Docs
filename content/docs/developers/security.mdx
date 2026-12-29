@@ -46,7 +46,7 @@ The repository's security review (`docs/SECURITY.md`) documents risks that remai
 - **Logs and inspect output.** Container logs and `inspect` can reveal secrets from your workloads; Kiln does not redact them. Do not share them publicly without review.
 
 <Callout type="warn" title="Report vulnerabilities privately">
-  Do not open a public issue, pull request, or discussion for a suspected vulnerability. Use GitHub's **Security → Report a vulnerability** flow on the [Kiln repository](https://github.com/ranveersoni98/Kiln/security/advisories/new) and redact keys, tokens, and personal data.
+  Do not open a public issue, pull request, or discussion for a suspected vulnerability. Use GitHub's **Security → Report a vulnerability** flow on the [Kiln repository](https://github.com/KlinOSS/Kiln/security/advisories/new) and redact keys, tokens, and personal data.
 
   Only the latest build from `main` is supported.
 </Callout>
@@ -59,6 +59,6 @@ Out of scope: vulnerabilities in Apple Container, Docker Engine, QEMU, or Ubuntu
 
 <Cards>
   <Card icon={<FileKey2 />} title="State files" description="Paths and permissions for keys, sockets, and configuration." href="/docs/reference/state-files" />
-  <Card icon={<ShieldAlert />} title="Security policy" description="The repository's reporting policy and supported versions." href="https://github.com/ranveersoni98/Kiln/blob/main/SECURITY.md" />
+  <Card icon={<ShieldAlert />} title="Security policy" description="The repository's reporting policy and supported versions." href="https://github.com/KlinOSS/Kiln/blob/main/SECURITY.md" />
   <Card icon={<Network />} title="Docker provider" description="How quoting, shares, forwards, and k3s are implemented." href="/docs/developers/docker-provider" />
 </Cards>

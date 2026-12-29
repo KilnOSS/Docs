@@ -103,7 +103,7 @@ const docsTracks = [
   {
     number: '04',
     title: 'Changelog',
-    description: 'What shipped in 0.1.1 and what is in progress on main.',
+    description: 'What shipped in 0.2.0 and earlier releases.',
     href: '/changelog',
   },
 ];
@@ -195,7 +195,7 @@ export default function HomePage() {
             </div>
             <figcaption className="mt-3 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px] text-fd-muted-foreground">
               <span>Containers on Apple Container</span>
-              <span>Kiln 0.1.1</span>
+              <span>Kiln 0.2.0</span>
             </figcaption>
           </figure>
         </div>

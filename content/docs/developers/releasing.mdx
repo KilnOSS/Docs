@@ -12,8 +12,8 @@ Kiln currently publishes **pre-release developer builds** only. There is no auto
 
 | Place | Current value | Notes |
 | --- | --- | --- |
-| `app/Info.plist` | `CFBundleShortVersionString` `0.1.1`, `CFBundleVersion` `2` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
-| `engine/Cargo.toml` | `kiln-engine` `0.2.0` | Engine crate version, versioned independently of the app bundle. |
+| `app/Info.plist` | `CFBundleShortVersionString` `0.2.0`, `CFBundleVersion` `4` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
+| `engine/Cargo.toml` | `kiln-engine` `0.3.0` | Engine crate version, versioned independently of the app bundle. |
 | `CHANGELOG.md` | Keep a Changelog, `0.x` pre-release | Document notable changes under `Unreleased` and move them on release. |
 
 Bundle identifier: `dev.kiln.Kiln`. Minimum macOS: 14.0. `SUFeedURL` in `Info.plist` points at the GitHub releases page; the app does not use an embedded updater framework.
@@ -49,8 +49,8 @@ codesign --verify --deep --strict .build/Kiln.app
 ### Tag and push
 
 ```sh title="Publish a release"
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 Any `v*` tag triggers the release workflow.
@@ -128,5 +128,5 @@ KILN_NOTARY_PROFILE=kiln-notary ./scripts/notarize.sh .build/Kiln-<version>.dmg
 <Cards>
   <Card icon={<Package />} title="Building from source" description="What build.sh does step by step." href="/docs/developers/building" />
   <Card icon={<CircleCheck />} title="Testing and CI" description="Every automated check and how to run it." href="/docs/developers/testing" />
-  <Card icon={<Tag />} title="Releases on GitHub" description="Published pre-release builds and assets." href="https://github.com/ranveersoni98/Kiln/releases" />
+  <Card icon={<Tag />} title="Releases on GitHub" description="Published pre-release builds and assets." href="https://github.com/KlinOSS/Kiln/releases" />
 </Cards>
