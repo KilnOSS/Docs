@@ -1,0 +1,88 @@
+---
+title: Checkpoints
+description: Enable Docker checkpoint support and create, list, and restore CRIU checkpoints for containers on the Kiln Docker VM.
+icon: Camera
+---
+
+import { Cable, ShieldCheck, TriangleAlert } from 'lucide-react';
+
+Checkpoints save a running Docker container's state so you can start it again from that point later. This works **only on the Kiln Docker VM** and relies on Docker's experimental checkpoint support and CRIU inside the guest. Apple Container doesn't support checkpoints.
+
+<Callout type="warn" title="Experimental Docker feature">
+  Checkpoints need Docker's `experimental` flag and CRIU. New Docker VM installs already include CRIU and enable experimental checkpoint support. Existing VMs need **Enable Checkpoint Support…** once. Not every workload can be checkpointed; CRIU has its own compatibility limits.
+</Callout>
+
+## What you'll need
+
+- A running Docker VM.
+- CRIU and experimental checkpoint support enabled. This is already done for VMs provisioned by current Kiln versions; older VMs can turn it on from the checkpoint sheet.
+- A running container to create a checkpoint, and a stopped container to restore one. Checkpoints apply to Docker containers on the Containers page, not Kubernetes pods.
+- No running containers when you enable support for the first time. Kiln refuses to install or restart Docker while anything is running.
+
+## Enable checkpoint support
+
+- **New Docker VM installs:** already have CRIU and experimental checkpoint support. No action needed.
+- **Existing Docker VMs:** select the Docker VM, open a container's `⋯` menu, choose **Manage Checkpoints…**, then click **Enable Checkpoint Support…** and confirm **Enable and Restart Docker**.
+
+What enabling does:
+
+1. Installs CRIU inside the guest.
+2. Sets `"experimental": true` in `/etc/docker/daemon.json`.
+3. Restarts Docker in the guest.
+4. Refuses to run while **any** container is running, so it doesn't interrupt workloads.
+5. If Docker fails to restart with the new configuration, Kiln restores the previous `daemon.json` and shows the failure.
+
+## Create and restore
+
+Open **Manage Checkpoints…** from a Docker container's row menu. The sheet lists existing checkpoints, lets you create a new one, and lets you restore one into a stopped container.
+
+<Steps>
+<Step>
+
+### Create a checkpoint
+
+With the container running, open **Manage Checkpoints…**, enter a name under **Create**, and click **Create Checkpoint**.
+
+Names can be up to 64 characters, must start with a letter or digit, and can contain letters, digits, `_`, `.`, or `-`. The engine runs `docker checkpoint create <container> <name>` and then deactivates the container's host-side port forwards. The forward ledger entries stay, so starting the container later re-activates them.
+
+</Step>
+<Step>
+
+### Restore a checkpoint
+
+Stop the container, open **Manage Checkpoints…**, pick the checkpoint from the list, and click **Restore Checkpoint**.
+
+Restore deactivates the container's host-side port forwards, starts the stopped container with `docker start --checkpoint <name> <container>`, and re-activates the forwards after a successful start.
+
+</Step>
+<Step>
+
+### Clean up with the Docker CLI if needed
+
+Kiln's engine actions cover listing, enabling, creating, and restoring. Deleting a checkpoint isn't exposed as an engine action. If you need to remove one, set up the Docker socket and context (see [Kiln Docker VM](/docs/user/docker-vm#docker-api-socket-and-the-kiln-context)) and run:
+
+```sh title="Terminal"
+docker --context kiln checkpoint rm <container> <checkpoint>
+```
+
+</Step>
+</Steps>
+
+## Behaviour and limits
+
+- **Docker VM only.** With Apple Container selected, checkpoint actions return an explicit "only available with the Kiln Docker VM" error.
+- **Restore starts stopped containers.** A restore brings a stopped container up from the named checkpoint.
+- **Forwards are managed for you.** Creating a checkpoint deactivates host-side forwards while keeping ledger entries for the next start. Restoring deactivates them, starts the checkpointed container, and re-activates them.
+- **Containers only.** Kubernetes pods aren't covered. Use checkpoints on containers managed from the Containers page.
+- **Not a backup.** Checkpoints live inside the guest with the container. Exporting the container filesystem doesn't export checkpoints.
+
+## If something goes wrong
+
+- **Enable Checkpoint Support refuses to run:** stop every running container in the Docker VM first, then try again. If Docker fails to restart after changing `daemon.json`, Kiln restores the previous config; check Docker from **Runtime Actions → Open Guest Shell**.
+- **Restore fails:** make sure the container is stopped, the checkpoint name exists (refresh the list in **Manage Checkpoints…**), and the workload is compatible with CRIU.
+
+<Cards>
+  <Card icon={<Cable />} title="Checkpoint actions" description="Exact engine arguments and restrictions." href="/docs/reference/actions#checkpoints-docker-only" />
+  <Card icon={<TriangleAlert />} title="Checkpoint setup fails?" description="Running containers, daemon configuration, and recovery." href="/docs/user/troubleshooting#checkpoints" />
+  <Card icon={<ShieldCheck />} title="Docker VM guide" description="Guest details and where configuration lives." href="/docs/user/docker-vm" />
+</Cards>

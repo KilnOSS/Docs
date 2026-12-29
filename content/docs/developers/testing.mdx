@@ -1,0 +1,155 @@
+---
+title: Testing and CI
+description: The automated checks CI runs, the Swift model tests, opt-in real-runtime end-to-end scripts, benchmarks, and what is not covered.
+icon: FlaskConical
+---
+
+import { FlaskConical, Gauge, Terminal } from 'lucide-react';
+
+Kiln has two testing layers:
+
+1. **Automated checks** that need no container runtime — Rust unit tests, Swift model tests, the app build, and signature verification. CI runs these on every change.
+2. **Manual / opt-in runtime checks** against real fixtures — never part of CI, because hosted runners have no Apple Container runtime.
+
+## Rust engine checks
+
+From `engine/`:
+
+```sh title="Rust checks (same as CI)"
+cargo fmt --check
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+- `cargo test --locked` covers argument and flag construction (`launch`, resource presets, port specs, targets, removal mapping), Apple/Docker row normalization, port details, bounded output drain, log options, error-code classification, VM configuration, live-share validation, Apple Compose planning, forward validation, `.dockerignore` matching, and k3s helper logic. None of it touches a real runtime.
+- `Cargo.lock` is tracked; always pass `--locked`.
+- Clippy runs over all targets with warnings denied.
+- `.github/workflows/engine.yml` runs the same checks for changes touching `engine/**` (fmt, `cargo build --locked --all-targets`, `cargo test --locked --all-targets`, clippy).
+
+## Swift tests
+
+There is no Xcode project, so CI compiles each test program directly with `swiftc` into `.build/` and runs it.
+
+<Tabs items={['Inventory', 'Terminal', 'Feature models']}>
+<Tab value="Inventory">
+
+```sh title="Inventory cache tests"
+mkdir -p .build
+swiftc -O -parse-as-library app/Sources/Inventory.swift app/Tests/InventoryTests.swift -o .build/inventory-tests
+.build/inventory-tests
+```
+
+Uses stubbed fetches by default. Asserts that concurrent loads coalesce into one fetch, providers invalidate independently, zero-lifetime entries expire, and errored replies are not cached.
+
+An opt-in live path checks the real Apple runtime:
+
+```sh title="Live inventory check (Apple Container running)"
+.build/inventory-tests --apple
+```
+
+It performs 20 inventory lookups over 10 iterations and asserts 2 engine requests when cached and 20 when invalidated. It only reads inventory.
+
+</Tab>
+<Tab value="Terminal">
+
+```sh title="Terminal model tests"
+swiftc -O -parse-as-library \
+  app/Sources/Models/PTYProtocol.swift \
+  app/Sources/Models/TerminalBuffer.swift \
+  app/Sources/Models/VTParser.swift \
+  app/Tests/TerminalTests.swift \
+  -o .build/terminal-tests
+.build/terminal-tests
+```
+
+Covers the PTY frame protocol, terminal buffer behaviour, and VT parser.
+
+</Tab>
+<Tab value="Feature models">
+
+```sh title="Feature model tests"
+swiftc -O -parse-as-library \
+  app/Sources/Inventory.swift \
+  app/Sources/Models/Checkpoint.swift \
+  app/Sources/Models/ContainerBatch.swift \
+  app/Sources/Models/ContainerDashboard.swift \
+  app/Sources/Models/DockerVMSettings.swift \
+  app/Sources/Models/K8s.swift \
+  app/Sources/Models/OpenPort.swift \
+  app/Tests/FeatureModelTests.swift \
+  -o .build/feature-model-tests
+.build/feature-model-tests
+```
+
+Covers Docker VM settings persistence, checkpoint and Kubernetes state presentation, container batch rules, dashboard parsing, and open-port models.
+
+</Tab>
+</Tabs>
+
+<Callout type="info" title="No SwiftUI rendering tests">
+  The repository has no Xcode project or UI-test target. Swift tests cover models and state presenters, not rendered SwiftUI views. Changes to layout, focus, or accessibility labels need a manual smoke check in the built app.
+</Callout>
+
+## CI: `ci.yml`
+
+The main workflow runs on pushes to `main` and pull requests on `macos-latest`:
+
+| Step | Command |
+| --- | --- |
+| Format | `cargo fmt --check` in `engine/` |
+| Test engine | `cargo test --locked` |
+| Lint engine | `cargo clippy --locked --all-targets -- -D warnings` |
+| Build app | `./build.sh` |
+| Verify signature | `codesign --verify --deep --strict .build/Kiln.app` |
+| Swift inventory tests | compile + run `.build/inventory-tests` |
+| Swift terminal tests | compile + run `.build/terminal-tests` |
+| Swift feature model tests | compile + run `.build/feature-model-tests` |
+| Package and upload | `ditto -c -k --keepParent .build/Kiln.app .build/Kiln.zip`, upload as `Kiln-app` |
+
+Pull request runs cancel when superseded; `main` runs finish so the status badge reflects the branch head. CI never starts Apple Container, the Docker VM, or any runtime tests.
+
+## Runtime end-to-end checks
+
+`scripts/runtime-e2e.sh` is opt-in and operates on uniquely named disposable fixtures (`kiln-e2e-*`): one Alpine container, exec/logs/stop/start checks, then removal of only what it created.
+
+```sh title="Run against a runtime you started yourself"
+KILN_E2E=1 ./scripts/runtime-e2e.sh apple
+KILN_E2E=1 ./scripts/runtime-e2e.sh docker
+KILN_E2E=1 ./scripts/runtime-e2e.sh both
+```
+
+| Variable | Effect |
+| --- | --- |
+| `KILN_E2E=1` | Required opt-in switch |
+| `KILN_E2E_IMAGE` | Image used for fixtures (default `alpine:3.22`); pulled only when missing and removed afterwards |
+| `KILN_ENGINE` | Path to the engine binary under test |
+| `KILN_E2E_CHECKPOINTS=1` | Also test checkpoints on Docker; requires checkpoint support already enabled in Kiln (the script never enables it or restarts Docker) |
+| `KILN_E2E_K8S=1` | Also test Kubernetes on Docker with an already-running Kiln cluster and local `kubectl` |
+| `KILN_KUBECTL` | `kubectl` binary to use for the Kubernetes checks |
+
+The script creates a uniquely named namespace, Deployment, and Service for Kubernetes checks and deletes only that namespace. Both provider runtimes must already be running.
+
+<Callout type="warn" title="Fixture etiquette">
+  Use disposable images, containers, networks, and volumes, and delete only fixtures you created. Never prune, delete, or stop workloads you did not create, and never shut down a runtime you did not start.
+
+  Do not commit guest disks, keys, logs, or other state from `~/.kiln`.
+</Callout>
+
+## Benchmarks
+
+- **`scripts/benchmark.sh`** runs read-only container benchmarks and paired OrbStack comparisons. It treats OrbStack as read-only and records methodology/results in `docs/BENCHMARKS.md` and `docs/BENCHMARK-METHODOLOGY.md`. A latency claim requires a paired measurement; single medians from one loaded Mac are not comparable.
+- **`scripts/benchmark-swift.sh`** compares optimized log and terminal workloads against `HEAD` (built by `scripts/SwiftBenchmark.swift`), reporting medians after warmup and failing on checksum differences. These are synthetic workloads; they do not measure app startup or idle power.
+
+## What is not tested automatically
+
+- Real runtime container lifecycles (Apple Container, Docker VM, Kubernetes, checkpoints) — manual or opt-in E2E only.
+- SwiftUI rendering, accessibility, and keyboard navigation.
+- Local Domains proxy/CA behaviour end to end.
+- Full VM provisioning from a clean state.
+
+<Cards>
+  <Card icon={<FlaskConical />} title="Adding a feature" description="Where tests fit into a typical change." href="/docs/developers/adding-a-feature" />
+  <Card icon={<Terminal />} title="Building" description="How to compile the app and run the engine." href="/docs/developers/building" />
+  <Card icon={<Gauge />} title="Security model" description="Controls verified by the security review." href="/docs/developers/security" />
+</Cards>
+

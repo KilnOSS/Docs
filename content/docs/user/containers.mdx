@@ -1,0 +1,150 @@
+---
+title: Containers
+description: Create, run, inspect, and manage containers — logs, shells, live stats, batch actions, and filesystem export.
+icon: Container
+---
+
+import { Activity, Cable, History, Play, SquareTerminal } from 'lucide-react';
+
+The **Containers** page (`⌘1`) lists containers on the runtime selected in the sidebar. Use it to create containers, run one-off commands or a shell, read logs, watch live usage, and remove containers you no longer need. After an action changes state, Kiln refreshes the list on its own; you can also press `⌘R` at any time.
+
+## Create a container
+
+Click **+** in the toolbar to open the **New container** sheet. Enter an image reference (for example `nginx:alpine`) and a unique name, then pick any options you need.
+
+<Screenshot
+  src="/screenshots/new-container.png"
+  alt="The New container sheet on Apple Container with the image nginx:alpine, name my-web, the Small 1 CPU 256 MiB preset, optional network and volume fields, a Share folder button, and a Local TCP port field."
+  caption="The New container sheet on Apple Container. Fill in Image and Name, pick a resource preset, then add a network, volume, shared folder, or port if you need them."
+  width={1600}
+  height={1034}
+/>
+
+You can also start from an image row on the **Images** page: choose **Run** and the same sheet opens with the image filled in. To download an image without starting a container, use **Pull image** in this sheet.
+
+The options differ by runtime:
+
+<Tabs items={['Apple Container', 'Kiln Docker VM']}>
+<Tab value="Apple Container">
+
+- **Preset:** `Small` (1 CPU, 256 MiB), `Balanced` (2 CPUs, 512 MiB), or `Apple defaults`. Use Apple defaults for memory-heavy builds and services.
+- **Network:** optionally attach the container to a named network.
+- **Volume at `/data`:** optionally mount a named volume at `/data`.
+- **Share folder…:** mount a host folder read-only at `/workspace`. The container can read every file in it.
+- **Local TCP port:** a mapping such as `8080:80`, published on `127.0.0.1` only.
+- **Optional shell command:** appended to the launch command as `sh -c "<command>"`.
+
+</Tab>
+<Tab value="Kiln Docker VM">
+
+- **Published port:** a mapping such as `8080:80`. Kiln forwards the guest port to `127.0.0.1` on this Mac, so `http://127.0.0.1:8080` reaches the container.
+- **Host network (Docker VM):** puts the container in the **Linux VM's** network namespace, not macOS networking. Published-port forwarding isn't available in this mode, so the port field is disabled.
+- **Optional shell command:** appended to the launch command as `sh -c "<command>"`.
+
+Docker containers use the VM's guest defaults for CPU and memory; there are no per-container presets here. Size the VM itself in Settings if you need more. Use the Volumes and Networks pages or Compose for storage and networking.
+
+</Tab>
+</Tabs>
+
+<Callout type="info" title="Published ports stay on localhost">
+  Published ports bind to `127.0.0.1`. On Apple Container, that's the runtime's own loopback binding. On the Docker VM, Kiln opens a host-side loopback forward and passes traffic to the guest port. Nothing is exposed to your LAN by default.
+</Callout>
+
+<Callout type="warn" title="No x86 emulation">
+  Kiln builds images for `linux/arm64` only. Images that publish only `linux/amd64` variants won't run under emulation.
+</Callout>
+
+## Run, stop, and manage containers
+
+Each container row has a `⋯` menu with the actions valid for its current state. Stopped containers mostly get Start, logs, inspect, and remove. Running containers add stop/restart, timeout, kill, shell, and live usage actions.
+
+<Screenshot
+  src="/screenshots/container-actions.png"
+  alt="The row menu for a stopped Apple Container container showing Start, Export Filesystem…, Logs, Inspect, Copy ID, and Remove…."
+  caption="The ⋯ menu for a stopped container on Apple Container. Running containers add Restart, Stop with Timeout…, Kill…, Run Shell Command…, and Live Resource Usage…."
+  width={1600}
+  height={883}
+/>
+
+| Action | What it does |
+| --- | --- |
+| **Start / Stop** | Starts a stopped container, or asks a running one to shut down gracefully. |
+| **Restart** | Apple stops and starts the container. Docker restarts it in one step and re-applies host-side port forwards around the restart. |
+| **Stop with Timeout…** | Running containers only. Sets a grace period between 0 and 300 seconds before stopping. |
+| **Kill…** | Running containers only. Sends a chosen signal: KILL, TERM, INT, HUP, QUIT, USR1, USR2, STOP, or CONT. |
+| **Pause / Unpause** | Docker VM only. Freezes and resumes all processes in a running container. |
+| **Inspect** | Shows the runtime's raw data for the selected container, image, volume, or network in a copyable view. |
+| **Rename…** | Docker VM only. Gives a stopped or running container a new name. |
+| **Resource Limits…** | Docker VM only. Changes CPU and memory limits without recreating the container. |
+| **Commit to Image…** | Docker VM only. Saves the container's current filesystem as a new image. |
+| **Manage Checkpoints…** | Docker VM only. Creates and restores CRIU checkpoints. See [Checkpoints](/docs/user/checkpoints). |
+| **Copy ID** | Copies the runtime identifier for use in CLI commands. |
+| **Remove…** | Asks for confirmation, then deletes the container. It never forces removal, so stop a running container first. |
+
+Removing an image, volume, or network that's in use fails instead of forcing the delete.
+
+### Batch actions
+
+Select several containers with `⌘`-click or `⇧`-click, then use **Start**, **Stop**, **Restart**, or **Remove** in the toolbar (or press `⌘⌫` to remove). Batch Start, Stop, and Restart only run when every selected container is already in the matching state. If the selection is mixed, Kiln rejects the batch instead of applying part of it. Batch remove asks once and keeps the containers' images and volumes.
+
+## Logs, shells, and live usage
+
+### Logs
+
+Choose **Logs** from the row menu (or double-click a stopped container). A sheet opens and streams the container's output live.
+
+The log sheet shows a status at the top and keeps the newest 2 MiB or 10,000 lines in memory. While it's open:
+
+- **Pause** stops updating the view while the stream keeps buffering in the background. Press **Resume** to catch up.
+- **Clear** (`⌘K`) empties the current buffer.
+- **Follow** toggles auto-scroll when new lines arrive.
+- The search field filters and highlights matches, with previous/next buttons.
+- **Copy** (`⇧⌘C`) copies the log text; **Export…** (`⇧⌘E`) saves the buffer, or only matching lines when a search is active, to a text file.
+- **Cancel** stops the stream and closes the sheet.
+
+### Shells
+
+**Run Shell Command…** opens an interactive shell inside a running container in a sheet. Double-clicking a running container row does the same thing. Closing the sheet ends the session. The image needs to provide a shell such as `/bin/sh`.
+
+On the Docker VM, **Runtime Actions → Open Guest Shell** opens an interactive terminal in the Ubuntu guest itself, which is useful for debugging Docker or the VM. Scripts can use the engine's one-shot `exec` action; see the [action reference](/docs/reference/actions).
+
+### Live resource usage
+
+Choose **Live Resource Usage…** from a running container's row menu to open a live dashboard. It samples every 2 seconds only while the window is open and keeps the last 30 samples.
+
+- CPU and memory are shown as live history on both runtimes.
+- Network receive and transmit totals come from the runtime.
+- Process count is available on both runtimes.
+- On Docker, the dashboard also shows container health and restart count from inspect data.
+
+Close the window and sampling stops. Nothing runs in the background.
+
+## Copying and exporting
+
+- **Copy** (`copy` engine action, **Apple Container only**) copies files between the host and a container. One side must be a container path (`container:/path`) and the other an absolute host path. On Docker, the action returns an explicit error.
+- **Export Filesystem…** saves a container's root filesystem to a tar on your Mac. It works on both runtimes; on Docker, the archive streams out of the guest over SSH.
+- **Import FS** (Containers toolbar, **Docker VM only**) imports an exported rootfs tar as a new image. It restores the filesystem only, not ports, volumes, environment variables, or the original entrypoint. To restore an OCI image archive from **Save Image…**, use **Load Image** on the Images page instead.
+
+## Try it
+
+1. Make sure the selected runtime is running.
+2. Press `⌘1`, then click **+**.
+3. Enter `nginx:alpine` as the image and `my-web` as the name.
+4. Enter `8080:80` under **Local TCP port** and click **Run**. If the image isn't local yet, click **Pull image** first.
+5. When the container is running, open `http://127.0.0.1:8080` in your browser.
+6. Double-click the running row to get a shell, or choose **Logs** from the `⋯` menu.
+
+## If something goes wrong
+
+- **Run fails because the image isn't local:** click **Pull image** in the sheet, wait for it to finish, then click **Run**.
+- **A port is already in use:** check the **Open Ports** panel or run `lsof -nP -iTCP:<port> -sTCP:LISTEN` in Terminal, then pick another local port.
+- **The shell closes right away:** the image probably doesn't include a shell. Try an image such as `alpine` or `debian` for debugging.
+- **A remove fails with "in use":** stop the container first, or stop whatever is using the image, volume, or network.
+
+<Cards>
+  <Card icon={<SquareTerminal />} title="Terminal shortcuts and protocol" description="How PTY sessions, output buffering, and copy-screen work." href="/docs/developers/ui" />
+  <Card icon={<Cable />} title="Copy between host and container" description="The Apple-only copy engine action moves files across the host/container boundary." href="/docs/reference/actions#copy-apple-only" />
+  <Card icon={<Play />} title="Run and launch actions" description="Compare options, port publishing, and presets in the engine reference." href="/docs/reference/actions#run-and-run-published" />
+  <Card icon={<History />} title="Checkpoints" description="Save and restore Docker container state with CRIU." href="/docs/user/checkpoints" />
+  <Card icon={<Activity />} title="Open Ports panel" description="See every host listener and UDP endpoint Kiln knows about." href="/docs/user/interface-tour#toolbar" />
+</Cards>

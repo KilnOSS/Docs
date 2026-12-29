@@ -1,0 +1,69 @@
+---
+title: SwiftUI app internals
+description: How the native macOS shell is organised — Workspace, Inventory, feature models, views, the terminal, and the command registry.
+icon: Palette
+---
+
+import { Cable, Command, Terminal } from 'lucide-react';
+
+The app under `app/Sources` is a single SwiftUI executable compiled directly by `swiftc` (no Xcode project). It owns windows, tables, sheets, menus, Settings, the terminal surface, and the local-domains proxy/CA; provider output parsing and validation belong to the engine.
+
+## Building blocks
+
+| Layer | Files | Responsibility |
+| --- | --- | --- |
+| Entry & commands | `KilnApp.swift`, `Models/Command.swift` | Scenes, Settings scene, menu bar extra, menu commands and keyboard shortcuts, command registry used by the `⌘K` palette. |
+| Window state | `Workspace.swift` | The main window state machine: selected page and runtime, table selections, sorting, active sheets, action dispatch to the engine, inventory refresh/invalidation, batch rules. |
+| Engine bridge | `Inventory.swift`, `Models/EngineStream.swift` | `Reply` decoding, spawning `kiln-engine` with an argument array, timeouts, output retention, coalescing cache, streaming log frames. |
+| Feature models | `Models/*` | Pure, testable Swift types: `Row`, `Machine`, `Checkpoint`, `ContainerBatch`, `ContainerDashboard`, `DockerVMSettings`, `K8s`, `OpenPort`, `LogRing`, `LogStream`, `PTYSession`, `TerminalBuffer`, `VTParser`, `PTYProtocol`. |
+| Views | `Views/*` | `Sidebar`, `WorkspaceToolbar`, `ResourceTable`, `SettingsView`, `Sheets`, `LogSheet`, `TerminalSheet`/`TerminalView`, `LiveStats`, `ContainerDashboardView`, `StorageSheet`, `OpenPortsSheet`, `Kubernetes`, `Machines`, machine sheets, `QuickDatabaseSheet`, `ContainerImportSheet`, `CommandPalette`, `MenuBarView`, `Glass`, `States`. |
+| Local domains | `LocalDomains.swift`, `DomainsProxy.swift` | Local CA and wildcard leaf, resolver/keychain installer, loopback HTTP/HTTPS proxy, DNS responder. |
+| Updates | `UpdateChecker.swift` | On-demand GitHub releases check; never downloads or installs. |
+
+## Spawning the engine
+
+`Inventory.swift` locates the **bundled** `kiln-engine` inside `Kiln.app/Contents/MacOS`, launches it with `Process` and an explicit argument array (no shell), and reads stdout/stderr concurrently. Key limits mirror the engine and protect the app from malformed replies:
+
+- Listing calls time out after **30 seconds**; boot, pull, compose, builds, and other slow mutations get **600 seconds** to match the engine ceiling.
+- Stored reply text is capped at **512 KiB**, keeping the tail for errors and truncation notices.
+- A non-zero exit plus an `{"error", "code"}` body becomes a typed failure; cancellation is reported distinctly.
+- `Inventory` caches successful list replies for **20 seconds** in an LRU of 15 entries, coalesces concurrent loads for the same key, never caches failures, and invalidates by provider or by resource before any deliberate refresh or mutation.
+
+`EngineStream` runs `logs-follow` and decodes newline-delimited JSON frames into a `LogRing` for the log sheet. `PTYSession` runs `exec -it` / `exec-shell` / `guest-shell`, encodes input and resize frames, and feeds output through `VTParser` into `TerminalBuffer` for rendering.
+
+## Workspace state machine
+
+`Workspace` is the single source of truth for the main window:
+
+- **Pages** — Containers, Images, Volumes, Networks, Machines, Pods, and Services, each with its own inventory key and table configuration.
+- **Runtime selection** — Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations, and never starts a runtime implicitly.
+- **Mutations** — Actions return a result that invalidates the affected inventory and refreshes the visible page. Long-running actions show progress and can be cancelled where the underlying process allows.
+- **Batch operations** — `ContainerBatch` encodes the rule that batch start/stop/restart is only allowed when every selected container is already in the matching state; mixed selections are rejected with an explanation rather than partially applied.
+- **Sheets** — New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state.
+
+## Views and platform integration
+
+- **Sidebar** — Navigation with runtime status and the provider picker; power actions are explicit.
+- **Tables** — Native `Table`-style views with sorting, multi-select, context menus, and provider-specific row actions hidden when unsupported.
+- **Toolbar** — New, Filters/Search, Open Ports, Storage, Compose, Quick Database, plus Import/Load Image where relevant.
+- **Terminal** — An embedded terminal backed by `PTYSession` and a VT parser; a separate "Copy visible screen" command (`⇧⌘C`) works without selecting text.
+- **Settings** — Docker VM resources and live file shares, read-only inventory cache info, Local Domains controls, and Updates. Settings persist in `UserDefaults` under `kiln.*` keys (for example `kiln.runtime`, `kiln.domainsProxy.enabled`, `kiln.domainsProxy.port`, `kiln.k8sNamespace`, sort state, and sidebar state).
+- **Menu bar extra** — A status item that shows "Not checked" until the user asks it to refresh, lists running containers, and offers quick actions and "Copy `DOCKER_HOST`". It never polls, boots a runtime, or removes anything.
+
+## Local domains in the app
+
+`DomainsProxy.swift` provides loopback-only listeners: HTTP on port 18080 by default (configurable), HTTPS on 18443 with the leaf certificate, and a DNS responder on 15353. `DomainHost` validates host labels and resolves `<container>.kiln.local` only for running containers that publish a port.
+
+`DomainCertificates` in `LocalDomains.swift` generates the CA and wildcard leaf via `/usr/bin/openssl` under `~/.kiln/domains` and loads the identity through `SecPKCS12Import`. `LocalDomainsInstaller` runs the administrator-approved install/uninstall for `/etc/resolver/kiln.local` and login-keychain trust only when explicitly invoked.
+
+## Tests
+
+`app/Tests` contains standalone programs compiled with `swiftc` by CI: `InventoryTests` (cache, coalescing, invalidation, optional live Apple check), `TerminalTests` (PTY framing, terminal buffer, VT parser), and `FeatureModelTests` (settings persistence, checkpoints, batch rules, dashboards, Kubernetes and open-port models).
+
+There is no SwiftUI snapshot or UI test target.
+
+<Cards>
+  <Card icon={<Cable />} title="Engine protocol" description="The JSON contract the app consumes." href="/docs/reference/engine-protocol" />
+  <Card icon={<Command />} title="Keyboard shortcuts" description="Every menu command and shortcut." href="/docs/reference/shortcuts" />
+  <Card icon={<Terminal />} title="Testing and CI" description="How the Swift tests are compiled and run." href="/docs/developers/testing#swift-tests" />
+</Cards>

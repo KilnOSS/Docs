@@ -1,0 +1,136 @@
+---
+title: Docker Compose
+description: Run Compose projects on the Kiln Docker VM, and understand the strict Compose subset supported on Apple Container.
+icon: Layers
+---
+
+import { FileCode2, FolderOpen } from 'lucide-react';
+
+The **Compose** sheet runs Docker Compose projects. Click **Compose** in the toolbar to open it, then drop a project folder or Compose YAML file onto the sheet or click **Choose File or Folder**. Kiln remembers recent projects, shows the file and project name for review, and keeps each project's output, build results, recent logs, and last `ps` listing in the sheet.
+
+When you pick a folder, Kiln looks for these files in order:
+
+1. `compose.yaml`
+2. `compose.yml`
+3. `docker-compose.yaml`
+4. `docker-compose.yml`
+
+Compose works very differently on the two runtimes, so the tabs below cover each one.
+
+<Tabs items={['Kiln Docker VM', 'Apple Container']}>
+<Tab value="Kiln Docker VM">
+
+The Docker VM runs a full project workflow. `up` is always detached, requires the VM to be running, and stages the whole project directory into the guest under `/home/ubuntu/kiln-compose/<project>` so relative build contexts and bind mounts point at real files.
+
+Kiln refuses a project directory that is your home directory or contains it, and rejects projects larger than 2 GiB before reading them.
+
+| Verb | Notes |
+| --- | --- |
+| `up` | Detached. Accepts `-d`, `--detach`, `--build`, `--force-recreate`, and `--remove-orphans`. |
+| `down` | Accepts `-v`, `--volumes`, and `--remove-orphans`. |
+| `stop`, `ps`, `config`, `pull`, `top`, `images`, `port` | Run against the project in the guest. |
+| `logs` | Last 200 lines. Accepts at most one service name. |
+| `build` | Accepts at most one service name. |
+
+Published TCP ports are forwarded to `127.0.0.1` on your Mac and removed when the project stops. By default, bind mounts are copied into Kiln's private staged shares and mounted **read-only**. Folders you add under **Settings → Live file shares** are mounted read-write.
+
+</Tab>
+<Tab value="Apple Container">
+
+Apple Container doesn't have its own Compose implementation, so Kiln parses a strict Compose subset and drives `container` commands directly. Unsupported keys are reported as errors, never silently ignored.
+
+| Verb | Notes |
+| --- | --- |
+| `config` | Validates the file and prints the planned configuration. |
+| `up` | Creates networks, volumes, and containers in dependency order, then starts them. |
+| `ps` | Lists this project's containers. |
+| `stop` | Stops this project's containers. |
+| `down` | Stops and removes only the resources Kiln recorded for this project. |
+
+Supported service keys include `image`, `container_name`, `command`, `entrypoint`, `environment`, `env_file`, `ports`, `volumes`, `networks`, `depends_on` (`service_started` / `service_healthy`), `healthcheck`, `working_dir`, `user`, `labels`, `cap_add`, `cap_drop`, `read_only`, `init`, `tmpfs`, `dns`, `stop_grace_period`, and `platform`.
+
+- Only `image`-based services are supported. There's no `build`.
+- There's no `deploy`, `profiles`, `secrets`, `configs`, or Compose watch.
+- Published ports bind to loopback only.
+- Relative bind mounts go through the same read-only share mechanism as other Apple containers.
+- Images must be `linux/arm64`. Rosetta is never used.
+
+Kiln records project state in `~/.kiln/compose/<project>.json`, which is how `stop` and `down` know which resources belong to the project.
+
+</Tab>
+</Tabs>
+
+<Callout type="warn" title="The two Compose engines aren't interchangeable">
+  A file that works on the Docker VM can be rejected by the Apple subset if it uses `build`, `deploy`, or other unsupported keys. On Apple Container, bind mounts are read-only; on the Docker VM, folders configured under Live file shares are read-write.
+</Callout>
+
+## Run a project
+
+<Steps>
+<Step>
+
+### Prepare the folder
+
+Put one of the four Compose file names in the project folder. On the Docker VM, keep the project outside your home directory itself (a subfolder such as `~/Projects/app` is fine).
+
+</Step>
+<Step>
+
+### Open the sheet and pick the project
+
+Click **Compose** in the toolbar. Drop the folder or YAML file onto the sheet, or click **Choose File or Folder**. Review the detected Compose file and project name.
+
+</Step>
+<Step>
+
+### Review and start it
+
+Use **Config** to check the parsed configuration, then **Up**. On the Docker VM, the first `up` pulls images and streams the project into the guest. Progress and output stay in the sheet.
+
+</Step>
+<Step>
+
+### Check status and logs
+
+**Ps** lists the project's containers. For Docker, builds and recent logs are available in the sheet, and container logs are also on the Containers page. Use **Show containers in the table** to filter the Containers page to this project.
+
+</Step>
+<Step>
+
+### Tear it down
+
+Use **Down…** to remove the project's containers and networks. Both **Down…** and **Down (keep volumes)…** keep named volumes and images; the second option confirms explicitly that no stored data is deleted. To remove volumes, delete them on the **Volumes** page. On Apple Container, **Down** removes only the resources recorded in `~/.kiln/compose/<project>.json`.
+
+</Step>
+</Steps>
+
+## Try it
+
+Create a small folder with one file:
+
+```sh title="Terminal"
+mkdir -p ~/Projects/compose-demo
+cd ~/Projects/compose-demo
+cat > compose.yaml <<'YAML'
+services:
+  web:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+YAML
+```
+
+Open the **Compose** sheet, choose that folder, name the project `compose-demo`, and click **Up**. Then open `http://127.0.0.1:8080` in a browser. When you're done, click **Down** in the sheet. If port 8080 is already in use, change it to another free port before running `Up`.
+
+## If something goes wrong
+
+- **`up` refuses the project on Docker:** make sure the Docker VM is running, the project folder isn't your home directory or one of its parents, and the folder is under 2 GiB.
+- **Apple Container rejects a key or verb:** the file uses something outside the Apple subset. Run the project on the Docker VM instead, or remove the unsupported keys.
+- **A port is already in use:** stop whatever owns the port, or map a different host port in `ports:`. Check with `lsof -nP -iTCP:<port> -sTCP:LISTEN` or the **Open Ports** panel.
+- **A bind mount is empty or read-only:** on Docker, mounts start as staged read-only copies. For live read-write access, add the folder under **Settings → Live file shares**, save, and restart the VM. On Apple Container, bind mounts are always read-only.
+
+<Cards>
+  <Card icon={<FileCode2 />} title="docker-provider internals" description="Staging, port forwarding, and share rewriting behind Compose." href="/docs/developers/docker-provider" />
+  <Card icon={<FolderOpen />} title="Live file shares" description="Configure read-write folders for Docker Compose bind mounts." href="/docs/user/docker-vm#live-file-shares" />
+  <Card icon={<FileCode2 />} title="Compose action reference" description="Exact verbs, flags, and validation rules." href="/docs/reference/actions#compose" />
+</Cards>

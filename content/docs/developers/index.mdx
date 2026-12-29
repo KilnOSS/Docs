@@ -1,0 +1,57 @@
+---
+title: Developer Guide
+description: How Kiln is built — architecture, provider internals, the build and test loops, contribution rules, security, and releases.
+icon: FileCode
+---
+
+import { BookOpen, Boxes, CodeXml, FileCode2, FlaskConical, GitPullRequest, Hammer, Library, Package, Rocket, Scale, ShieldCheck } from 'lucide-react';
+
+Kiln is a small, native macOS project: a SwiftUI shell over a Rust command engine, with no Xcode project file, no Electron, and no always-on daemon. If you are changing code, start here to understand the constraints before the details.
+
+<Callout type="info" title="Source of truth">
+  The repository is [ranveersoni98/Kiln](https://github.com/ranveersoni98/Kiln) on `main`. The [README](https://github.com/ranveersoni98/Kiln/blob/main/README.md) and the code are authoritative; some notes under `docs/` are dated research records and may describe earlier designs. Check [CONTRIBUTING.md](https://github.com/ranveersoni98/Kiln/blob/main/CONTRIBUTING.md) before opening a pull request.
+</Callout>
+
+## Read next
+
+<Cards>
+  <Card icon={<CodeXml />} title="Architecture" description="The shell, the engine protocol, normalization, caching, and safety boundaries." href="/docs/developers/architecture" />
+  <Card icon={<Boxes />} title="Repository tour" description="What every top-level folder and engine module is responsible for." href="/docs/developers/repository-tour" />
+  <Card icon={<Hammer />} title="Building from source" description="What build.sh does, how signing and notarization work, and how to iterate." href="/docs/developers/building" />
+  <Card icon={<FlaskConical />} title="Testing and CI" description="Rust and Swift tests, opt-in runtime end-to-end checks, benchmarks, and workflows." href="/docs/developers/testing" />
+</Cards>
+
+## Provider internals
+
+<Cards>
+  <Card icon={<Boxes />} title="Apple Container provider" description="How the engine wraps Apple's container CLI, local Compose subset, and domains." href="/docs/developers/apple-provider" />
+  <Card icon={<Package />} title="Docker VM provider" description="QEMU boot, SSH transport, shares, forwards, Compose staging, socket, k3s, checkpoints." href="/docs/developers/docker-provider" />
+  <Card icon={<Boxes />} title="Linux machines provider" description="Standalone QEMU guests, snapshots, cloning, import/export, and passthrough." href="/docs/developers/machines-provider" />
+  <Card icon={<FileCode2 />} title="SwiftUI app" description="Workspace, Inventory cache, feature models, native tables, terminal, and command registry." href="/docs/developers/ui" />
+</Cards>
+
+## Contributing and running
+
+<Cards>
+  <Card icon={<GitPullRequest />} title="Adding a feature" description="A checklist from engine action to Swift model to UI to tests and docs." href="/docs/developers/adding-a-feature" />
+  <Card icon={<ShieldCheck />} title="Security model" description="Trust boundaries, filesystem permissions, network exposure, and reporting." href="/docs/developers/security" />
+  <Card icon={<Rocket />} title="Releasing" description="Versioning, package.sh, workflows, signing, and notarization." href="/docs/developers/releasing" />
+  <Card icon={<Scale />} title="Limitations and roadmap" description="What is deliberately out of scope today and what comes next." href="/docs/developers/roadmap" />
+</Cards>
+
+## Design constraints
+
+These rules come from [CONTRIBUTING.md](https://github.com/ranveersoni98/Kiln/blob/main/CONTRIBUTING.md) and shape nearly every review:
+
+- **The UI stays provider-agnostic.** Output normalization belongs in the Rust engine, not in Swift.
+- **Apple Container stays the default.** Never silently fall back to the Docker provider.
+- **No always-on daemon and no idle polling.** Refresh on demand, after changes, or from events.
+- **Validate at the boundary.** Arguments are passed separately, never through a shell word, and are quoted where a shell boundary is unavoidable.
+- **Measure before claiming a performance win.** Record the measurement in the pull request.
+- **No Go, Electron, or browser-server component.** SwiftUI + AppKit on the Mac, Rust in the engine.
+
+<Cards>
+  <Card icon={<BookOpen />} title="User Guide" description="Plain-language feature guides with real app screenshots." href="/docs/user" />
+  <Card icon={<Library />} title="Reference" description="Every engine action, flag, error code, and state file." href="/docs/reference" />
+</Cards>
+

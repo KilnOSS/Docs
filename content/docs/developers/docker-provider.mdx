@@ -1,0 +1,133 @@
+---
+title: Docker VM provider
+description: Inside the Kiln Docker VM — provisioning, QEMU and SSH plumbing, shares, port forwarding, Compose staging, the socket bridge, Kubernetes, and checkpoints.
+icon: Container
+---
+
+import { Database, FolderSync, ShieldCheck } from 'lucide-react';
+
+The Docker provider is an Ubuntu 24.04 ARM64 guest managed by the engine under `~/.kiln`.
+
+It exists so Kiln can offer Docker Engine features on macOS without a background daemon owned by Kiln: the VM boots on demand, the engine talks to it over SSH, and every operation is an ordinary short-lived engine request.
+
+## Provisioning and boot
+
+`providers/vm.rs::start()`:
+
+1. Verifies QEMU exists at `/opt/homebrew/bin/qemu-system-aarch64` and refuses to boot without it.
+2. If the VM is already running (QMP socket answers and `vm.pid` is alive), reconciles the forward ledger against Docker and returns the running message without rebooting.
+3. Removes stale `qmp.sock` and `vm.pid`.
+4. If provisioning artefacts are incomplete (`disk.qcow2`, `ubuntu.img`, `seed.iso`, `id_ed25519`, or the seed predates the public key), runs the embedded `runtime/provision.sh` with bash.
+5. Validates live-share roots and computes QEMU arguments from `vm.json`.
+6. Launches QEMU detached (`-daemonize`) with a QMP monitor and a slirp user netdev.
+
+### What `provision.sh` does
+
+The script (`runtime/provision.sh`, embedded via `include_str!`) is idempotent and runs in the host context under `~/.kiln`:
+
+- Refuses to continue if `disk.qcow2` exists without its backing `ubuntu.img`.
+- Downloads `noble-server-cloudimg-arm64.img` from `https://cloud-images.ubuntu.com/noble/current` when `ubuntu.img` is missing. It reads the expected SHA-256 from the feed's `SHA256SUMS` for that exact file, downloads to a temporary file, verifies the checksum, and only then moves it into place.
+- Creates `disk.qcow2` as a 32 GiB qcow2 overlay backed by `ubuntu.img` (`qemu-img create -f qcow2 -F qcow2 -b ubuntu.img disk.qcow2 32G`).
+- Generates an ed25519 host key (`id_ed25519`) and rebuilds `seed.iso` whenever it is missing or older than the public key. The cloud-init seed sets the authorized key, SSH-password auth off, Ubuntu ports mirrors, retry/timeout settings, and installs `docker.io`, `docker-compose-v2`, and `criu`.
+- Masks unused services (snapd, ModemManager, multipathd, whoopsie-style extras), tunes sysctls, writes `/etc/docker/daemon.json` only if absent (experimental mode on, JSON log rotation 10 MB × 3, default ulimits, default address pools on fresh installs), enables `docker.socket` and `docker`, adds the default user to the `docker` group, and upgrades the fresh store to the containerd image store when the daemon supports it.
+- Housekeeping stops at daemon configuration and boot hygiene: it never prunes images, containers, volumes, or build cache.
+
+### QEMU shape
+
+- Machine `virt,accel=hvf,highmem=off`, CPU `host`, SMP and memory from `vm.json`.
+- Two drives on an explicit iothread: `disk.qcow2` (`cache=writeback,aio=threads,discard=unmap,detect-zeroes=unmap`) and read-only `seed.iso`.
+- Network: `-netdev user,id=net0,hostfwd=tcp:127.0.0.1:55229-:22` plus `virtio-net-pci`. No multiqueue.
+- One fixed 9p export (`~/.kiln/shares`) mounted in the guest at `/mnt/kiln`.
+- QMP monitor on `qmp.sock`; boot log in `boot.log`; PID in `vm.pid`.
+
+`vm.json` accepts `cpus`/`vcpus` (1–8, default 2), `memoryMiB`/`memory` (1024–8192, default 2048), `shareRw` (primary read-write folder at `/mnt/kiln-rw`), and `shareRws` (up to 8 additional read-write folders with stable guest paths). Invalid numeric values fall back field by field.
+
+The home directory, its parents, and `~/.kiln` are always refused as share roots. Changes are boot settings: restart the VM to apply.
+
+## SSH transport
+
+Every Docker call runs `ssh` with `-F /dev/null`, `BatchMode=yes`, `IdentitiesOnly=yes`, `StrictHostKeyChecking=accept-new`, `UserKnownHostsFile=known_hosts`, `ServerAliveInterval=15`, `-i id_ed25519 -p 55229 ubuntu@127.0.0.1`. Ordinary calls reuse a `ControlMaster` multiplexed socket under `~/.kiln/ssh` with `ControlPersist=yes`; the master exits after idle time and is not a daemon.
+
+If the full Docker need not run as root, `docker-prefix` caches whether `sudo -n docker` is required.
+
+Guest command arguments are single-quoted into one remote command string with `push_quoted` (POSIX `'…'"'"'…'` splicing). Guest helper scripts (k3s, checkpoint, compose mounts) are passed as stdin or fixed text so user values never become shell words.
+
+## Port forwarding
+
+QEMU's slirp netdev owns host listeners, so the engine adds and removes forwards through the QMP monitor on `net0`:
+
+- **Ledger** — `~/.kiln/forwards.json` records `{container, container_id, host_port, guest_port}`. QMP forwards do not survive a VM restart, so the ledger is reconciled on boot/status.
+- **Validation** — host and guest ports must be `>= 1024`; host port `55229` is reserved for SSH; guest ports `2375` and `2376` are reserved for the Docker API. A host port already owned by another container is rejected, and a short-lived `TcpListener` bind probes host conflicts before QEMU tries.
+- **Docker publishing** — inside the guest the container is published as `-p <guest>:<guest>` (the same number the user typed) plus `--add-host host.docker.internal:host-gateway`, and QEMU maps `127.0.0.1:<host>` to the guest port.
+- **Lifecycle** — `stop` deactivates and `start` re-activates a container's forwards; `restart` deactivates, restarts, and re-activates; `kill` and `delete container` forget the ledger rows. Checkpoint create runs `docker checkpoint create <container> <name>` and then deactivates the container's forwards (keeping the ledger; there is no re-activate in that action). Checkpoint restore deactivates, runs `docker start --checkpoint <name> <container>`, and re-activates after a successful start. Compose projects get their published TCP ports forwarded on `up` and forgotten on `stop`/`down`.
+
+`run-published` returns an `items` entry `{container, hostPort, guestPort, url}` so the UI can link to `http://127.0.0.1:<hostPort>`.
+
+## File shares
+
+Two mechanisms, both rooted in `~/.kiln/shares`:
+
+1. **Read-only staging (default).** Before a Docker run with bind mounts, `share::rewrite_args` scans Docker arguments, validates each bind source, copies the folder into a content-addressed staging directory under `~/.kiln/shares`, and rewrites the bind to the guest path under `/mnt/kiln`. Staged paths are never rewritten; a changed source produces a new staged path. The 9p share is mounted read-only, and the mount preamble can run in the same SSH session as the Docker command so a mounted run costs one round trip.
+2. **Live read-write roots (opt-in).** Up to eight configured folders from `vm.json` are exported with tagged 9p devices and mounted read-write at boot: the primary `shareRw` at `/mnt/kiln-rw` and each additional root at a stable guest path. Bind sources inside a configured root are rewritten to the live guest path instead of going through the read-only cache where applicable, and host paths in Compose bind mounts are staged from the Mac. Removing one additional root does not remap the others.
+
+`clean-shares` removes the staged cache entries and reports reclaimed bytes. Running containers are unaffected because their mounts already reference existing guest paths; the next run re-stages on demand.
+
+`~/.kiln/shares` is mode `0700`; staged copies keep the host file contents as-is and are readable by the guest user through the fixed 9p export.
+
+## Compose staging
+
+`providers/compose.rs` runs Docker Compose in the guest:
+
+- The project directory is archived on the host (refusing projects over **2 GiB** and projects whose directory is the home directory), streamed over SSH, and extracted under `/home/ubuntu/kiln-compose/<project>`. Compose then runs with `--project-directory` there so relative build contexts and bind mounts resolve against real files.
+- Compose project names are lowercase alphanumeric starts with `-`/`_` and max 63 chars; service names are validated before being passed.
+- Verbs are allow-listed: `up`, `stop`, `ps`, `config`, `pull`, `down`, `logs`, `build`, `top`, `images`, `port`. Only `up` flags (`-d`, `--detach`, `--build`, `--force-recreate`, `--remove-orphans`) and `down` flags (`-v`, `--volumes`, `--remove-orphans`) are accepted. `up` is always detached. `logs` and `build` accept at most one service name.
+- After `up`, Kiln queries published TCP ports and asks QMP to forward them on `127.0.0.1`. Bind-mount sources in the Compose YAML are rewritten to staged guest paths; any remaining Mac-only host path reference (`/Users/…`, `/Volumes/…`) is refused instead of silently becoming an empty directory in the guest.
+
+## Docker API socket and context
+
+`socket.rs` implements the opt-in Socket:
+
+- `socket` starts one detached `ssh -N -L <socket>:<guest socket>` forward to `/var/run/docker.sock` in the guest, using a Unix-domain listen socket. If the full path would exceed macOS's 104-byte `sockaddr_un.sun_path`, it falls back to `~/.kiln/d.sock`. The socket lives in `~/.kiln` (0700) with owner-only permissions.
+- `socket-stop` signals only the PID recorded in `docker.sock.pid` after verifying it belongs to the tunnel; `docker.sock.log` captures tunnel diagnostics. There is no TCP listener — the filesystem socket permission is the authentication. Access to the socket is root-equivalent **inside the guest**.
+- `context` runs `docker context create kiln --description "Kiln Docker VM" --docker host=unix://<home>/.kiln/docker.sock` on the Mac. If a context named `kiln` already exists with a different endpoint, Kiln leaves it unchanged and returns an error. It never switches the active context.
+- Shutting down the VM stops the socket tunnel and Kubernetes forwards first so no listener points at a dead guest.
+
+## Kubernetes
+
+`k8s.rs` manages an opt-in single-node k3s cluster:
+
+- **Install** — `k8s-enable` runs a root helper script over SSH stdin. It refuses non-`aarch64`, less than 4 GiB free in `/var/lib`, or active swap; it installs `iptables` and `conntrack` if missing, downloads the pinned k3s arm64 binary (`v1.37.4+k3s1`) from GitHub Releases, verifies its pinned SHA-256, installs symlinks for `kubectl`, `crictl`, and `ctr`, writes `/etc/rancher/k3s/config.yaml` (`write-kubeconfig-mode: "0600"`, node name `kiln-docker`, TLS SAN `127.0.0.1`), and installs a systemd unit that stays **disabled** and never starts at boot. An `enabled` marker is recorded under `~/.kiln/k8s`.
+- **Start/stop** — explicit `k8s-start`/`k8s-stop`; status is read on demand, never polled.
+- **API tunnel** — the API server listens on guest port 6443. Kiln's own SSH tunnel listens on `127.0.0.1:6445` and the kubeconfig is rewritten to `https://127.0.0.1:6445`, with context name `kiln-docker`. State and tunnel metadata live in `~/.kiln/k8s` (`state.json`, `kubeconfig`, `api.pid`, `api.log`, `forwards/`). The user's `~/.kube/config` is never read or modified.
+- **Inventories** — `pods` and `services` run kubectl inside the guest (or through the helper), normalize into rows, cap at 500 items, and accept `--namespace`/`--all-namespaces`. `pod-logs` supports `--container`, `--lines`, `--timestamps`, and `--previous`.
+- **Port forwards** — `k8s-forward-start <namespace> <target> <localPort> <remotePort>` validates local ports in 1024–65535 excluding 6445 and 55229, checks the local bind, starts a loopback SSH forward, and records metadata with its pidfile under `k8s/forwards`. `k8s-forward-stop <localPort>` stops only the recorded forward and refuses if it does not match.
+- **Disable** — stops forwards and the API tunnel, removes the unit/binary and (with `--delete-data`) cluster data; reports exactly what was removed. Errors use stable `timeout:`, `unauthorized:`, `unsupported:`, `not-running:`, and `conflict:` prefixes that map directly to error codes.
+
+## Checkpoints
+
+`checkpoint.rs` handles `checkpoint-enable`:
+
+1. Requires Docker experimental mode with CRIU present, or installs CRIU (`apt-get install -y criu`) inside the guest.
+2. Refuses to proceed if any container is running.
+3. Edits `/etc/docker/daemon.json` via a temporary file + atomic rename to set `"experimental": true`, preserving other keys.
+4. Restarts Docker and verifies both Docker health and the experimental flag.
+5. On any failure after editing, restores the previous `daemon.json` and restarts Docker again.
+
+Create/restore actions live in `main.rs`: they validate the checkpoint name (at most 64 chars; first char alphanumeric; rest `[A-Za-z0-9_.-]`). Create calls `docker checkpoint create <container> <name>` and then `forward::deactivate`; restore calls `forward::deactivate`, `docker start --checkpoint <name> <container>`, and `forward::activate`.
+
+New VM provisions enable experimental mode and install CRIU from the start.
+
+## Error mapping
+
+Provider errors come from `providers::error_code` (and `machine::error_code` for machines):
+
+- Prefix-based: `not-running:`, `unsupported:`, `unauthorized:`, `timeout:`.
+- Keyword matching: `timed out` → `timeout`; pull failures → `pull-failed`; missing objects → `not-found`; in-use errors → `in-use`; running-container errors → `running`; validation phrases → `invalid`; leading `conflict:` → `conflict`; everything else → `runtime`.
+- Provider words are matched on lowercased message text; Kubernetes prefixes win before generic matching so `conflict:` inside a Docker "is in use" sentence stays `in-use`.
+
+<Cards>
+  <Card icon={<FolderSync />} title="State files" description="Every file the Docker VM writes under ~/.kiln." href="/docs/reference/state-files" />
+  <Card icon={<ShieldCheck />} title="Security model" description="What the socket, shares, and k3s expose." href="/docs/developers/security" />
+  <Card icon={<Database />} title="Testing the Docker path" description="Opt-in runtime E2E and manual matrix." href="/docs/developers/testing#runtime-end-to-end-checks" />
+</Cards>
+

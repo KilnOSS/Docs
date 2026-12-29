@@ -1,0 +1,95 @@
+---
+title: Providers compared
+description: How Apple Container, the Kiln Docker VM, and standalone Linux machines relate — and which features belong to each.
+icon: GitCompareArrows
+---
+
+import { Apple, Container, ShieldCheck } from 'lucide-react';
+
+Kiln has **two container runtimes** that you switch between in the sidebar, plus **standalone Linux machines** that exist no matter which runtime is selected.
+
+- **Apple Container** is the default. It drives Apple's runtime directly on your Mac through `/usr/local/bin/container`. There's no Kiln VM to boot.
+- **Kiln Docker VM** is an optional QEMU virtual machine running Ubuntu 24.04 ARM64 with Docker Engine and Compose. Kiln talks to it over SSH on loopback and handles Docker features Apple Container doesn't have.
+- **Linux machines** are separate, persistent Ubuntu ARM64 VMs you create, clone, snapshot, export, and pass devices to. Manage them on the **Machines** page regardless of which runtime is selected.
+
+<Callout type="warn" title="No silent fallback">
+  The two runtimes keep separate images, containers, volumes, and networks.
+
+  Switching runtimes in the sidebar never stops either one. If a runtime is unavailable or a feature doesn't apply to it, Kiln shows an explicit error instead of silently trying the other runtime.
+</Callout>
+
+## Apple Container (default)
+
+<Cards>
+  <Card icon={<Apple />} title="Native runtime" description="Containers run directly on macOS through Apple's runtime at /usr/local/bin/container, with no Linux guest in between." href="/docs/developers/apple-provider" />
+</Cards>
+
+What you can do on Apple Container:
+
+- Create, start, stop, restart, kill, inspect, and remove containers; stream logs; open an interactive shell or run a one-shot command.
+- Pull, build, tag, push, save, and load images.
+- Create volumes and networks, including networks with an explicit IPv6 subnet.
+- Copy files between your Mac and a container (`copy` is Apple-only because Docker's host paths sit on the Mac side of the VM).
+- Run Compose projects that fit the supported subset: `config`, `up`, `ps`, `stop`, `down`.
+- Publish ports on `127.0.0.1` only, with per-container CPU/memory presets, volumes at `/data`, and a read-only shared folder at `/workspace`.
+
+Start or stop the runtime from the sidebar runtime menu (`⋯` → **Start Runtime** / **Stop Runtime**).
+
+## Kiln Docker VM (optional)
+
+The Docker VM needs QEMU from Homebrew. On first boot, Kiln downloads a pinned Ubuntu 24.04 ARM64 cloud image, checks it against its published SHA-256, and installs Docker Engine and Compose inside the guest.
+
+Defaults are **2 vCPUs, 2 GiB RAM, and a sparse 32 GiB disk**, adjustable between 1–8 vCPUs and 1024–8192 MiB of memory.
+
+Docker-only features in Kiln:
+
+- The full Compose workflow: `up`, `stop`, `ps`, `config`, `pull`, `down`, `logs`, `build`, `top`, `images`, `port`.
+- Volume export/import, container filesystem import, container filesystem checkpoints, and Docker build-cache pruning.
+- Pause/unpause, rename, live CPU/memory limits, and commit-to-image on containers.
+- Connecting and disconnecting containers on a network from the Networks row menu.
+- Full Docker cleanup: `docker system prune` (including volumes), build-cache prune, **Trim Disk**, and **Clean Share Cache**.
+- The opt-in Docker API socket at `~/.kiln/docker.sock` and a `kiln` Docker context that never replaces your active context.
+- Live read-write file shares into the guest (up to eight folders).
+- Single-node Kubernetes (k3s), including Pods, Services, pod logs, kubeconfig, and port forwarding. Installing k3s itself is an engine command (`kiln-engine docker k8s-enable`); the app has **Start Kubernetes**, **Stop Kubernetes**, and **Kubeconfig…**.
+- A guest shell into the Linux VM itself.
+
+<Cards>
+  <Card icon={<Container />} title="Docker VM guide" description="Boot, resources, live shares, socket, context, and CLI usage." href="/docs/user/docker-vm" />
+  <Card icon={<ShieldCheck />} title="Security posture" description="What the VM, socket, and shares expose, and how Kiln limits them." href="/docs/developers/security" />
+</Cards>
+
+## Linux machines
+
+Linux machines are independent QEMU/Hypervisor.framework VMs. They don't run Docker and aren't containers; use them when you want a plain Ubuntu ARM64 box.
+
+They support cloning, portable export/import (`.kiln-machine`), offline disk snapshots, CPU and memory changes while stopped, USB and serial passthrough, and copying an SSH config block.
+
+[Linux machines →](/docs/user/machines)
+
+## Capability matrix
+
+| Capability | Apple Container | Docker VM |
+| --- | --- | --- |
+| Containers, images, volumes, networks | Yes | Yes |
+| Logs (streaming), inspect any resource, interactive shell, one-shot exec | Yes | Yes |
+| Live resource usage / dashboard | Yes | Yes (plus health and restart count) |
+| Published ports on loopback | Yes | Yes (host-side forwarding) |
+| Per-container CPU and memory presets on launch | Yes | No (containers use the VM's guest defaults) |
+| `copy` between host and container | Yes | No |
+| Named volume and network IPv6 | Yes — explicit IPv6 subnet required | Yes — optional custom subnet |
+| Registry login and logout | Yes | Yes |
+| Tag and push images, save/load image archives, build | Yes | Yes |
+| Container filesystem export | Yes | Yes |
+| Container filesystem import as image | No | Yes |
+| Volume export / import | No | Yes |
+| Per-type prune (stopped containers, unused images, networks, volumes) | Yes | Yes |
+| Full system prune, build-cache prune, trim disk, clean share cache | No | Yes |
+| Pause/unpause, rename, live resource limits, commit to image | No | Yes |
+| Connect/disconnect a container on a network | No (use Compose) | Yes |
+| Compose | Subset: config, up, ps, stop, down | Full project workflow |
+| Docker API socket and `kiln` context | No | Yes |
+| Live read-write file shares | No | Yes |
+| Checkpoints (CRIU) | No | Yes |
+| Kubernetes (k3s) | No | Yes |
+| Guest shell | No | Yes |
+| Local `kiln.local` domains | Yes | Yes |

@@ -1,13 +1,76 @@
 ---
-title: Hello World
-description: Your first document
+title: Kiln documentation
+description: Everything you need to install, use, extend, and look up Kiln — the native macOS container workspace.
+icon: House
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
+import { BookOpen, CodeXml, Library, Rocket, Terminal } from 'lucide-react';
 
-## What is Next?
+Kiln is a native macOS container workspace: a SwiftUI desktop shell over a Rust command engine. **Apple Container** is the default runtime, and an isolated **Kiln Docker VM** is available when you need Docker Compose, a Docker socket, or Kubernetes.
+
+<Callout type="warn" title="Pre-release software">
+  Kiln is in active development. The app is distributed as pre-release developer builds, is not notarized, and some features are opt-in or limited to one provider. Every page here notes those boundaries instead of hiding them.
+</Callout>
+
+## Choose your track
 
 <Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
+  <Card
+    icon={<BookOpen />}
+    title="User Guide"
+    description="Install Kiln, run your first container, pick a provider, and learn every feature in the app."
+    href="/docs/user"
+  />
+  <Card
+    icon={<CodeXml />}
+    title="Developer Guide"
+    description="Architecture, provider internals, build and test loops, CI, releasing, and how to add a feature."
+    href="/docs/developers"
+  />
+  <Card
+    icon={<Library />}
+    title="Reference"
+    description="The engine protocol, every action and filter, error codes, state files, and keyboard shortcuts."
+    href="/docs/reference"
+  />
 </Cards>
+
+## Start here
+
+<Cards>
+  <Card icon={<Rocket />} title="Install and first run" description="Requirements, pre-release builds, and building from source." href="/docs/user/installation" />
+  <Card icon={<Terminal />} title="Containers" description="Create, run, inspect, shell into, and export containers." href="/docs/user/containers" />
+  <Card icon={<CodeXml />} title="Architecture" description="How the SwiftUI shell, Rust engine, and providers fit together." href="/docs/developers/architecture" />
+</Cards>
+
+## At a glance
+
+| | |
+| --- | --- |
+| **Default provider** | Apple Container (`/usr/local/bin/container`) |
+| **Optional provider** | Kiln Docker VM — Ubuntu 24.04 ARM64 on QEMU / Hypervisor.framework |
+| **Standalone VMs** | Linux machines — Ubuntu ARM64 with snapshots, cloning, and export |
+| **Platform** | Apple Silicon Mac, macOS 14 or later |
+| **License** | GPL-3.0 |
+| **Source** | [ranveersoni98/Kiln](https://github.com/ranveersoni98/Kiln) |
+
+## What Kiln is not
+
+- It is **not** a drop-in Docker Desktop replacement on Apple Container: Apple and Docker inventories are separate and never silently fall back to each other.
+- It does **not** emulate x86. Builds target `linux/arm64` only.
+- It does **not** run an always-on daemon or poll in the background. The engine runs per request and live metrics are sampled only while a view is open.
+
+## For AI agents and editors
+
+<Callout type="info" title="Machine-readable docs">
+  Every page is available as Markdown by appending `.md` to its URL (for example
+  [`/docs/reference/actions.md`](/docs/reference/actions.md)). AI agents can also connect to the
+  docs MCP server at `/api/mcp`.
+</Callout>
+
+<Cards>
+  <Card icon={<Terminal />} title="llms.txt" description="A compact index of every page with titles and descriptions." href="/llms.txt" />
+  <Card icon={<Library />} title="llms-full.txt" description="The full documentation in one Markdown file." href="/llms-full.txt" />
+  <Card icon={<CodeXml />} title="Documentation source" description="Edit or report issues in the KlinOSS/Docs repository." href="https://github.com/KlinOSS/Docs" />
+</Cards>
+

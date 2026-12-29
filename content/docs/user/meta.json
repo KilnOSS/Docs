@@ -1,0 +1,27 @@
+{
+  "title": "User Guide",
+  "description": "Install Kiln, run containers, and use every workspace feature.",
+  "icon": "BookOpen",
+  "root": true,
+  "pages": [
+    "index",
+    "---[Rocket]Get started---",
+    "installation",
+    "interface-tour",
+    "providers",
+    "---[Boxes]Containers and images---",
+    "containers",
+    "quick-databases",
+    "images",
+    "storage",
+    "---[Workflow]Workflows---",
+    "compose",
+    "docker-vm",
+    "local-domains",
+    "kubernetes",
+    "machines",
+    "---[Wrench]Maintenance---",
+    "checkpoints",
+    "troubleshooting"
+  ]
+}

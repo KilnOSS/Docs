@@ -1,0 +1,265 @@
+---
+title: Engine actions
+description: Every kiln-engine action for the Apple and Docker providers — arguments, validation, provider availability, side effects, and reply shapes.
+icon: ListChecks
+---
+
+import { Cable, FolderSync, ListTree, TriangleAlert } from 'lucide-react';
+
+All Apple and Docker actions use the same shape:
+
+```sh
+kiln-engine <apple|docker> <action> [arguments...]
+```
+
+The provider token is always explicit. Apple actions return `unsupported`-style failures on Docker and vice versa; nothing falls back. Linux machines live in their own [machine namespace](/docs/reference/machine-actions).
+
+## Conventions
+
+| Rule | Applies to |
+| --- | --- |
+| **Targets** | Non-empty, no leading `-`, no whitespace. `target()` is applied to IDs, names, image references, project names, and kinds unless a narrower rule is listed below. |
+| **Host paths** | Must be absolute (`/…`) and pass the target check. Relative paths are rejected before use. |
+| **Ports** | `host:guest` integers `1–65535`. Docker published forwards require both ports `≥ 1024`, host ≠ `55229`, guest ≠ `2375`/`2376`. Apple binds `127.0.0.1` only. |
+| **Log lines** | `1–5000`; default `200` for one-shot `logs`, default `500` for `pod-logs`. |
+| **Stop timeout** | Whole seconds `0–300`, passed as `[<seconds>]`, `[--time <seconds>]`, or `[-t <seconds>]`. |
+| **Kill signal** | Optional; one of `HUP`, `INT`, `QUIT`, `KILL`, `TERM`, `USR1`, `USR2`, `STOP`, `CONT` (with or without the `SIG` prefix). |
+| **Timestamps** | Docker-only for `logs`/`logs-follow`; Apple rejects them. Repeating the option is an error. |
+| **Delete** | Maps to each runtime's plain remove command. `--force` is never added. |
+| **Registry password** | `registry-login` reads the password from stdin only, never from argv, and never prints or logs it. |
+
+For reply envelopes, limits, error codes, streaming frames, and PTY frames see [Engine protocol](/docs/reference/engine-protocol).
+
+## Provider support matrix
+
+| Action | Apple Container | Kiln Docker VM |
+| --- | --- | --- |
+| `containers`, `images`, `networks`, `volumes` | ✓ | ✓ |
+| `boot`, `shutdown`, `restart`, `start`, `stop`, `kill`, `inspect`, `inspect-resource`, `delete` | ✓ | ✓ |
+| `pull`, `tag`, `push`, `image-save`, `image-load`, `container-export` | ✓ | ✓ |
+| `registry-login`, `registry-logout` | ✓ | ✓ |
+| `container-import`, `volume-export`, `volume-import` | — | ✓ |
+| `build`, `create-network`, `create-volume` | ✓ | ✓ |
+| `run` | ✓ | ✓ |
+| `run-published` | ✓ | ✓ (via host-side forward) |
+| `launch`, `copy`, `disk json` | ✓ | — |
+| `pause`, `unpause`, `rename`, `update-limits`, `commit` | — | ✓ |
+| `network-connect`, `network-disconnect` | — | ✓ |
+| `exec`, `exec -it`, `exec-shell` | ✓ | ✓ |
+| `guest-shell`, `disk` (text), `trim` | — | ✓ |
+| `prune-resource` | ✓ | ✓ |
+| `prune`, `prune-build-cache`, `clean-shares` | — | ✓ |
+| `logs`, `logs-follow`, `stats`, `dashboard` | ✓ | ✓ |
+| `usage` | ✓ | ✓ |
+| `socket`, `socket-stop`, `context` | — | ✓ |
+| `k8s-*`, `pods`, `services`, `pod-logs` | — | ✓ |
+| `checkpoint-list`, `checkpoint-enable`, `checkpoint-create`, `checkpoint-restore` | — | ✓ |
+| `compose <file> <project> <verb>` | ✓ (subset) | ✓ |
+
+## Lifecycle and runtime
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `boot` | none | **Apple:** probes `container system status`; if already running returns `Apple Container runtime is already running`, otherwise runs `container system start --enable-kernel-install`. **Docker:** starts the VM (downloads and verifies the Ubuntu image on first run, reconciles the forward ledger if already running). |
+| `shutdown` | none | **Apple:** `container system stop`. **Docker:** stops the API-socket tunnel and Kubernetes tunnels first, then `sudo -n systemctl poweroff` in the guest. |
+| `start` | `<id>` | Starts a container (`start <id>` on both). On Docker, re-activates any host-side forwards recorded for that container after the start succeeds. |
+| `stop` | `<id> [timeout]` | Stops with an optional grace period (`0–300` seconds, also `--time`/`-t`). On Docker, deactivates the container's host-side forwards after a successful stop (the ledger entries remain for a later start). |
+| `restart` | `<id>` | **Docker:** deactivates forwards, runs `docker restart <id>`, re-activates forwards. **Apple:** `stop` then `start`. |
+| `kill` | `<id> [signal]` | Kills the container, optionally with a validated signal (`HUP`, `INT`, `QUIT`, `KILL`, `TERM`, `USR1`, `USR2`, `STOP`, `CONT`; `SIG` prefix accepted); on Docker also forgets its forward entries. |
+| `inspect` | `<id>` | Returns the runtime's raw container inspect text as `output`. |
+| `inspect-resource` | `<kind> <id>` | `kind` is `container`, `image`, `network`, or `volume`. Runs `inspect` (Apple container) or `container inspect` / `image inspect` / `network inspect` / `volume inspect` and returns the raw text. |
+| `delete` | `<kind> <id>` | `kind` is `container`, `image`, `network`, or `volume`. **Apple:** `container delete` / `image delete` / `network delete` / `volume delete` (invoked as `delete` with no `--force`). **Docker:** `container rm` / `image rm` / `network rm` / `volume rm`. Deleting a Docker container also forgets its forward entries. |
+| `pause`, `unpause` | `<id>` | **Docker only.** Runs `docker pause` / `docker unpause`. Forwards stay in place, so connections queue until unpause. |
+| `rename` | `<id> <new-name>` | **Docker only.** Renames the container (name validated as up to 128 chars, starting alphanumeric, then letters, digits, `_`, `.`, `-`) and updates the forward ledger to the new name. |
+| `update-limits` | `<id> <cpus> <memoryMiB>` | **Docker only.** Validates CPU count (`1–64` whole CPUs) and memory (`16–65536` MiB), then runs `docker update --cpus <cpus> --memory <memoryMiB>m <id>`. |
+| `commit` | `<id> <reference>` | **Docker only.** Runs `docker commit <id> <reference>` and returns `Created image <reference> from <id>: <id>`. |
+
+## Images
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `pull` | `<reference>` | Pulls the image (`image pull <reference>`). Pull failures classify as `pull-failed`. |
+| `tag` | `<source> <target>` | Exactly two arguments. **Apple:** `image tag`; **Docker:** `tag`. |
+| `push` | `<reference>` | **Apple:** `image push`; **Docker:** `push`. |
+| `registry-login` | `<server> <username>` | Reads the password from stdin (one line), never from argv, and never prints or logs it; **Apple:** `container registry login` (credential store); **Docker:** `docker login` inside the guest. Server is a host name (no scheme or path). |
+| `registry-logout` | `<server>` | **Apple:** `container registry logout`; **Docker:** `docker logout` inside the guest. |
+| `image-save` | `<reference> <file>` | Writes an image archive to an absolute host path. **Docker:** streams `docker image save` stdout directly to the file (not subject to the text cap); **Apple:** `container image save -o <file> <reference>`. |
+| `image-load` | `<file>` | Loads an image archive from an absolute host path. **Docker:** pipes the file into `docker image load` over SSH; **Apple:** `container image load -i <file>`. |
+| `container-import` | `<file> <reference>` | **Docker only.** Pipes a filesystem tar into `docker import - <reference>`. Apple refuses with the message that importing a container filesystem is Docker-only and points to Load Image for OCI archives. |
+| `container-export` | `<id> <file>` | Writes the container filesystem as a tar to an absolute host path. **Docker:** `docker export <id>` to the file; **Apple:** `container export --output <file> <id>`. A failed export removes the partial file. |
+
+## Containers and execution
+
+### `run` and `run-published`
+
+```text
+run           <name> <image> [options/command...]
+run-published <name> <image> <host:guest> [options/command...]
+```
+
+Both run detached (`--name <name>`, `-d`) and add `--add-host host.docker.internal:host-gateway` on Docker.
+
+| Provider | `run` | `run-published` |
+| --- | --- | --- |
+| **Apple** | `container run -d --name <name> <image> <extras...>` — extras follow the image as the container command. | Adds `-p 127.0.0.1:<host>:<guest>`. Host and guest ports must be 1–65535. |
+| **Docker** | `docker run -d --name <name> --add-host … <options> <image> <command...>`. Options are split from the container command; bind mounts are rewritten to staged guest paths. | Validates `host` and `guest` ≥ 1024, host ≠ 55229, guest ≠ 2375/2376; checks the VM is running, that the ledger does not already assign the host port to another container, and that `127.0.0.1:<host>` is bindable. Publishes `-p <guest>:<guest>` inside the guest, asks QMP to forward `127.0.0.1:<host> → <guest>`, and records a ledger row. Returns `items: [{container, hostPort, guestPort, url}]` plus `output` (the container ID). Any failure rolls back the QMP forward and ledger row. |
+
+### `launch` (Apple only)
+
+```text
+launch <name> <image> <small|balanced|default> <port> <network> <volume> <folder> [--env KEY=value ... --] [command...]
+```
+
+A structured wrapper around `container run -d`. Use empty strings for unused fields in the fixed positions.
+
+| Field | Rule |
+| --- | --- |
+| Preset | `small` → `--cpus 1 --memory 256M`; `balanced` → `--cpus 2 --memory 512M`; `default` → no limits. |
+| `port` | Empty or `host:guest`; publishes `127.0.0.1:<host>:<guest>`. |
+| `network` | Empty or a single network name (no commas). |
+| `volume` | Empty, `<name>` (mounted at `/data`), or `<name>:<absolute-target>`. Name must not contain `,`, `/`, or `:`; target must start with `/` and contain no `,`, `:`, or line breaks. |
+| `folder` | Empty or an existing absolute host directory (no commas or line breaks); mounted read-only at `/workspace` as `type=bind,source=<folder>,target=/workspace,readonly`. |
+| Environment | If the first optional token is `--env`, options continue as `--env KEY=value` pairs and must end with a bare `--`. Keys use uppercase letters, digits (not first), and `_`; values cannot contain line breaks. |
+| Command | Everything after `--` (or all trailing tokens when no `--env` block) is appended as the container command. |
+
+### Exec and shells
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `exec` | `<id> <command>` | Runs one command: `<runtime> exec <id> sh -c <command>`. Exactly one command string; it must not be blank. Returns `{"output": ...}`. |
+| `exec -it` | `<id> [command]` | Interactive PTY session (`sh`, or `sh -lc <command>` when given). Emits PTY frames and exits with the child's status; prints no JSON. Command must be non-blank, at most 8 KiB, with no NUL byte. |
+| `exec-shell` | `<id> [command]` | Explicit alias for the interactive form, with the same rules. |
+| `guest-shell` | none | **Docker only.** Opens an interactive TTY (`ssh -t`) into the Ubuntu guest itself for debugging Docker or the VM. Uses the PTY frame protocol. |
+
+### Logs, stats, and dashboards
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `logs` | `<id> [lines] [--timestamps\|-t\|timestamps]` | Default 200 lines (1–5000). Timestamps are Docker-only. Returns `{"output": ...}`. |
+| `logs-follow` | `<id> [--timestamps\|-t\|timestamps]` | Streams NDJSON frames (`line`, `error`, `exit`) until the runtime log process exits; no reply envelope. Lines are capped at 60 KiB. |
+| `usage` | none | Runs `stats --no-stream` and returns the rows as `output`. |
+| `stats` | `<id>` | **Apple:** tries `container stats --no-stream --format json <id>` and formats one compact line (`CPU … · used / limit · net rx … tx … · N proc`); falls back to the table output only if the runtime rejects the JSON format flag. **Docker:** returns `docker stats --no-stream <id>` table output. |
+| `dashboard` | `<id>` | Returns a JSON **string** in `output`. **Apple:** `{cpu, memory, networkRx, networkTx, processes, health: null, restartCount: null}` from JSON stats, or `{summary}` if JSON format is rejected. **Docker:** combines `docker stats --no-stream --format '{{json .}}' <id>` with `docker inspect <id>` to add `health` and `restartCount`. |
+
+### Copy (Apple only)
+
+```text
+copy <container> <source> <destination>
+```
+
+Exactly one of `source` and `destination` must be marked `container:<path>`; the other is an absolute host path. Paths must be non-empty, must not start with `-`, and cannot contain line breaks or NUL.
+
+The container ID is passed as the runtime ID for the marked side (`<id>:<path>`) and may not contain `:`. On Docker the action fails with `Copy is only available with Apple Container`.
+
+## Networks and volumes
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `create-network` | `<name> [--ipv6 [subnet]]` | **Docker:** `[--ipv6] [--subnet <cidr>] <name>`; the subnet is optional. **Apple:** `--ipv6` requires a subnet and maps to `--subnet-v6 <cidr>`. A supplied subnet must be an IPv6 address with prefix length `/1`–`/128`; no other flag shapes are accepted. |
+| `create-volume` | `<name>` | `volume create <name>` on both providers. |
+| `volume-export` | `<name> <file>` | **Docker only.** Tars the guest volume mountpoint (`sudo -n tar -cf -`) over SSH into an absolute host file; a failed export removes the partial file. |
+| `volume-import` | `<name> <file>` | **Docker only.** Pipes an absolute host tar into the guest volume mountpoint (`sudo -n tar -xf -`). |
+| `network-connect`, `network-disconnect` | `<network> <container>` | **Docker only.** Runs `docker network connect` / `docker network disconnect` inside the guest. |
+
+## Disk and cleanup
+
+| Action | Arguments | Providers | Behaviour |
+| --- | --- | --- | --- |
+| `disk` | none | both | **Apple:** `container system df` table (`output`). **Docker:** `docker system df` inside the guest. |
+| `disk json` | `json` | Apple only | `container system df --format json`, projected into fixed rows for images, containers, and volumes with `items` plus an `output` summary. Docker refuses. |
+| `trim` | none | Docker only | Runs `sudo -n fstrim -av` in the guest to discard free blocks. |
+| `prune-resource` | `<container\|image\|network\|volume>` | both | Per-kind cleanup. **Apple:** `container prune` / `image prune --all` / `network prune` / `volume prune`. **Docker:** `container prune -f` / `image prune -af` / `network prune -f` / `volume prune -af`. The UI asks for a separate destructive confirmation per kind. |
+| `prune` | none (no arguments) | Docker only | Runs `docker system prune -af --volumes`. Removes unused containers, images, networks, build cache, and **volumes**. Destructive; never run as part of a refresh. |
+| `prune-build-cache` | none (no arguments) | Docker only | Runs `docker builder prune -af`. |
+| `clean-shares` | none | Docker only | Removes the staged bind-mount cache under `~/.kiln/shares` and reports entries and bytes reclaimed. Running containers are unaffected; the next mount restages on demand. |
+
+## Docker API socket and context
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `socket` | none | Requires the Docker VM running. Starts one detached `ssh -N -L` tunnel exposing guest `/var/run/docker.sock` as a Unix socket at `~/.kiln/docker.sock` (or `~/.kiln/d.sock` when the path would exceed 104 bytes). Idempotent: reports an already-running socket with its PID, cleans up stale sockets/PID files, and refuses a conflicting file. Reply `output` includes the `unix://…` path and `export DOCKER_HOST="…"`. |
+| `socket-stop` | none | Stops only the tunnel whose PID matches the socket's PID file and command shape. |
+| `context` | none | Uses the host `docker` CLI (via `PATH`). If context `kiln` exists with a different endpoint it fails without changing it. Otherwise creates `kiln` with description `Kiln Docker VM` and endpoint `unix://<home>/.kiln/docker.sock`. Never switches the active context; the reply suggests `docker --context kiln …`. |
+
+## Kubernetes (Docker only)
+
+All Kubernetes actions require the Docker provider. On Apple they fail immediately with `unsupported: Kubernetes is not available with Apple Container yet. Use the Kiln Docker VM.`
+
+Actions that talk to the cluster or kubeconfig require the VM to be running (`not-running: Start the Docker VM first`).
+
+| Action | Arguments | Reply | Behaviour |
+| --- | --- | --- | --- |
+| `k8s-status` | none | `items` | Reports one cluster row plus a node row when k3s is installed and active. Phases: `disabled`, `stopped`, `starting`, `running`. |
+| `k8s-enable` | none | `output` | Installs pinned k3s `v1.37.4+k3s1` (verified by SHA-256), `kubectl`/`crictl`/`ctr` symlinks, and config in the guest. Refuses non-arm64, less than 4 GiB free in `/var/lib`, or active swap. The service unit stays **disabled** after install. Appends a warning to `output` if the VM has fewer than 2 CPUs or 4096 MiB. |
+| `k8s-start` | none | `output` | Starts the k3s service, ensures the API SSH tunnel on `127.0.0.1:6445 → guest 6443`, and writes `~/.kiln/k8s/kubeconfig`. |
+| `k8s-stop` | none | `output` | Stops the API tunnel and, if the VM is running, the k3s service. |
+| `k8s-disable` | `[--delete-data]` | `output` | Stops the API tunnel and all Kubernetes forwards, then uninstalls k3s (with data only when `--delete-data` is given; that form requires the VM running). Removes Kiln's Kubernetes state files. Never touches `~/.kube/config`. |
+| `k8s-kubeconfig` | none | `output` | Reads the guest's k3s kubeconfig over SSH, validates the CA and client certificate fields, and writes `~/.kiln/k8s/kubeconfig` (context `kiln-docker`, server rewritten to `https://127.0.0.1:6445`). Reports only the path, context, and server. |
+| `pods` | `[--namespace <name> \| --all-namespaces]` | `items` | Lists pods in the default namespace unless told otherwise. At most 500 rows plus a truncation notice row. |
+| `services` | `[--namespace <name> \| --all-namespaces]` | `items` | Lists services with the same namespace and cap rules. |
+| `pod-logs` | `<namespace> <pod> [--container <name>] [--lines <n>] [--timestamps] [--previous]` | `output` | `--lines` accepts `1–5000`, default `500`. Unknown flags are rejected. |
+| `k8s-forward-start` | `<namespace> <svc/name \| pod/name> <localPort> <remotePort>` | forward row | Resolves the service ClusterIP or pod IP inside the guest via `kubectl`, rejects unspecified/loopback IPs, validates local port `1024–65535` excluding `6445` and `55229`, remote port `1–65535`, pre-checks the loopback bind (`conflict: host port N is already in use` on failure), spawns a detached `ssh -N -L`, and records `<local>.json` metadata. Idempotent for an already-running recorded forward. Returns a row with `key: "forward/127.0.0.1:<local>"`, `source: "<host>:<remote>"`, `state: "Started"` (or `"Active"` if it already existed), `localPorts`, and `k8s` metadata. |
+| `k8s-forward-stop` | `<localPort>` | `output` | Local port ≥ 1024, excluding `6445` and `55229`. Stops only a recorded forward whose live PID still matches Kiln's tunnel command; refuses a foreign PID without killing it. Reports when no forward is recorded. |
+
+Namespace, pod, container, and service names must be strict DNS labels: lowercase letters, digits, and `-`, starting and ending with a letter or digit, at most 63 characters.
+
+## Checkpoints (Docker only)
+
+| Action | Arguments | Behaviour |
+| --- | --- | --- |
+| `checkpoint-list` | `<container>` | Returns `docker checkpoint ls <container>` text in `output`. |
+| `checkpoint-enable` | none | No arguments. If experimental mode and `criu` are already present it reports that support is enabled. Otherwise refuses if any container is running, installs `criu`, atomically adds `"experimental": true` to `/etc/docker/daemon.json` (preserving mode), restarts Docker, and verifies the daemon reports experimental support. Any failure restores the previous `daemon.json` (or removes a newly created one) and restarts Docker. |
+| `checkpoint-create` | `<container> <name>` | Validates the container target and checkpoint name (1–64 chars; first alphanumeric; then letters, digits, `.`, `_`, `-`), runs `docker checkpoint create <container> <name>`, then calls `forward::deactivate <container>` — host-side listeners for that container are dropped after the checkpoint is written, and the ledger rows remain. |
+| `checkpoint-restore` | `<container> <name>` | Deactivates the container's forwards, starts the container with `docker start --checkpoint <name> <container>`, then re-activates its forwards. |
+
+A new Docker VM provision includes CRIU and experimental mode from the start; `checkpoint-enable` is for VMs created before that.
+
+## Compose
+
+```text
+compose <file> <project> <verb> [flags and arguments...]
+```
+
+`<file>` is the Compose YAML path; `<project>` names the project; `<verb>` selects the operation. The two providers implement Compose differently.
+
+### Docker VM Compose
+
+Supported verbs: `up`, `stop`, `ps`, `config`, `pull`, `down`, `logs`, `build`, `top`, `images`, `port`.
+
+| Rule | Detail |
+| --- | --- |
+| Project name | 1–63 characters, starts with a lowercase letter or digit, then lowercase letters, digits, `-`, or `_`. |
+| File and project directory | The file is canonicalized; its parent directory is the project directory. The project directory may not be the home directory or one of its ancestors. |
+| Staging | The project directory is tarred and sent over SSH to `/home/ubuntu/kiln-compose/<project>`. Projects over **2 GiB** are refused before archiving. |
+| `up` | Flags accepted: `-d`, `--detach`, `--build`, `--force-recreate`, `--remove-orphans`. `-d`/`--detach` is accepted but never repeated because `up` always runs detached. Before starting, Kiln pulls the project and rewrites bind-mount sources from the Mac into staged or live guest paths; any remaining `/Users/…` or `/Volumes/…` reference in the YAML is refused. After success, published TCP ports are forwarded on loopback through QMP and recorded under the project name. |
+| `down` | Flags accepted: `-v`, `--volumes` (`-v` is normalized to `--volumes`), `--remove-orphans`. Only the YAML is staged (no project archive or host-path validation). On success the project's forwards are forgotten and the staged directory is removed. |
+| `stop` | No flags. Forgets the project's recorded forwards. |
+| `logs`, `build` | At most one service name (letters, digits, `_`, `-`, `.`; may start with `_`). `logs` appends `--tail 200`. |
+| `port` | Exactly a service name and a numeric port `1–65535`. |
+| Other verbs | No extra flags or positionals. |
+
+Every verb requires the Docker VM to be running.
+
+### Apple Container Compose
+
+Supported verbs: `config`, `up`, `ps`, `stop`, `down`.
+
+| Rule | Detail |
+| --- | --- |
+| Model | Kiln parses a strict typed subset of Compose YAML. Top-level and service keys outside the subset are errors, not ignored. Images must be arm64-compatible; only TCP ports are supported; published ports must bind `127.0.0.1`; anonymous volumes are refused. |
+| Project name | 1–63 characters, starts with an ASCII letter or digit, then ASCII letters, digits, `_`, `-`, or `.`; `.` and `..` are refused. |
+| File | Canonicalized and must be a regular file. `.env` beside the Compose file is loaded if it is a regular, non-symlink file; the process environment wins over `.env` for interpolation. |
+| Health gates | `up` waits for service health using the declared healthcheck, with a 600-second budget per service and a 900-second budget for the whole `up`. |
+| State | What Kiln created is recorded in `~/.kiln/compose/<project>.json`. `down` removes only resources named in that state. |
+| Output | `config` prints the planned resources; `ps` prints a `SERVICE / CONTAINER / STATUS / HEALTH` table; `up`, `stop`, and `down` report what happened. |
+
+<Callout type="warn" title="Compose projects are privileged code">
+  A Compose file can request host paths, ports, and privileged containers. Kiln validates command construction and staging, but the project content still runs inside the runtime with the privileges it asks for. Run projects you trust.
+</Callout>
+
+<Cards>
+  <Card icon={<ListTree />} title="Machine actions" description="The separate command set for standalone Linux QEMU machines." href="/docs/reference/machine-actions" />
+  <Card icon={<Cable />} title="Engine protocol" description="Envelopes, error codes, limits, streaming and PTY frames." href="/docs/reference/engine-protocol" />
+  <Card icon={<FolderSync />} title="State files" description="Ledgers, sockets, kubeconfig, Compose state, and machine directories." href="/docs/reference/state-files" />
+  <Card icon={<TriangleAlert />} title="Troubleshooting" description="Map common errors and codes to fixes." href="/docs/user/troubleshooting" />
+</Cards>

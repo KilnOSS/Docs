@@ -1,0 +1,172 @@
+---
+title: Kiln Docker VM
+description: Boot the isolated Ubuntu Docker VM, tune its resources, share folders, and connect Docker CLI tools with the Kiln socket and context.
+icon: MonitorCog
+---
+
+import { Cable, FolderSync, TriangleAlert } from 'lucide-react';
+
+The Kiln Docker VM is an on-demand Ubuntu 24.04 ARM64 virtual machine running on QEMU with Hypervisor.framework. It provides everything Docker-specific in Kiln: Compose, volume archives, container checkpoints, Kubernetes, and the Docker CLI bridge.
+
+Apple Container and the Docker VM are independent. Starting or stopping one never affects the other.
+
+## What you'll need
+
+- An Apple Silicon Mac with macOS 14 or later.
+- [QEMU](https://www.qemu.org/) from Homebrew, with `qemu-system-aarch64` and `qemu-img` in `/opt/homebrew/bin/`.
+- A network connection for the first boot.
+
+## First boot
+
+<Steps>
+<Step>
+
+### Select the Docker VM
+
+Open the runtime picker at the bottom-left of the sidebar and choose **Kiln Docker VM**.
+
+</Step>
+<Step>
+
+### Start the runtime
+
+Open the **Runtime Actions** menu (`⋯`) next to the runtime card and choose **Start Runtime**. On first launch Kiln:
+
+1. Downloads a pinned Ubuntu 24.04 ARM64 cloud image and verifies it against its SHA-256 checksum.
+2. Creates a sparse 32 GiB virtual disk.
+3. Boots the guest and installs Docker Engine, Compose, and checkpoint prerequisites inside it.
+
+</Step>
+<Step>
+
+### Wait for provisioning to finish
+
+The first boot needs network access and takes several minutes. Progress is written to `~/.kiln/boot.log`. Once the runtime card shows it's connected, the Docker VM is ready for Containers, Images, Compose, and the rest of the Docker-only features.
+
+</Step>
+</Steps>
+
+<Callout type="info" title="VM defaults">
+  The VM starts with **2 vCPUs, 2 GiB RAM, and a sparse 32 GiB disk**. SSH is bound to `127.0.0.1:55229` with a per-user key at `~/.kiln/id_ed25519`. Configuration lives in `~/.kiln/vm.json`; the disk image is under `~/.kiln`.
+</Callout>
+
+## Resources
+
+Open **Settings → Docker VM** (`⌘,`) to change how much of your Mac the VM can use:
+
+| Setting | Range | Default |
+| --- | --- | --- |
+| CPUs | 1–8 | 2 |
+| Memory | 1024–8192 MiB, in 512 MiB steps | 2048 MiB (2 GiB) |
+
+<Screenshot
+  src="/screenshots/docker-vm-settings.png"
+  alt="The Docker VM section of Kiln Settings showing CPUs set to 2, memory set to 2,048 MiB, the allowed ranges of 1 to 8 CPUs and 1024 to 8192 MiB, and a Save button."
+  caption="Settings → Docker VM. Changes are saved to ~/.kiln/vm.json and take effect the next time the VM starts."
+  width={1000}
+  height={592}
+/>
+
+Click **Save**, then stop and restart the VM for the new values to apply. Changing resources never resizes a running guest. If you enter an out-of-range or non-numeric value, the engine ignores that field and falls back to 2 CPUs and 2048 MiB.
+
+Per-container CPU and memory presets are an Apple Container feature. Docker containers use the VM's guest defaults, so size the VM instead of individual containers.
+
+## Live file shares
+
+The Docker daemon runs inside the guest and can't see your Mac paths. Kiln handles bind mounts in two ways:
+
+- **By default, bind mounts are staged read-only.** Kiln copies the folder into a private, content-addressed cache, mounts it over 9p, and gives Docker only the guest path. Kiln never rewrites a staged folder; if the source changes, the next run creates a new staged copy.
+- **Live read-write sharing is opt-in.** In **Settings → Live file shares**, add up to **eight** non-overlapping folders, click Save, and restart the VM. Bind mounts that fall inside one of those roots are served live instead of going through the read-only cache.
+
+The same settings are stored in `~/.kiln/vm.json`:
+
+```json title="~/.kiln/vm.json"
+{
+  "cpus": 2,
+  "memoryMiB": 2048,
+  "shareRw": "/Users/you/Projects",
+  "shareRws": ["/Volumes/work/Shared"]
+}
+```
+
+- `shareRw` is the primary folder and keeps the guest path `/mnt/kiln-rw`.
+- `shareRws` holds additional folders. Each gets a stable guest path so removing one share doesn't remap existing containers.
+- Kiln refuses to share your home directory, any parent of it, or `~/.kiln`. It also keeps read-only staging separate from the live roots.
+- To clear the staged read-only cache, choose **Runtime Actions → Clean Share Cache**. Running containers keep their mounts; the next run stages files again on demand.
+
+<Callout type="warn" title="Live shares are writable from the guest">
+  A folder listed under Live file shares is mounted read-write inside the Linux VM. Only add folders you trust containers in the VM to modify.
+</Callout>
+
+## Docker API socket and the `kiln` context
+
+You can point your installed Docker CLI, Compose, and Buildx at the Docker VM without changing your active Docker context. The CLI and plugins must be installed on your Mac.
+
+<Steps>
+<Step>
+
+### Start the Docker socket
+
+With the Docker VM running, open **Runtime Actions** and choose **Start Docker Socket**. Kiln opens an SSH tunnel from `~/.kiln/docker.sock` (inside your owner-only `~/.kiln` directory) to `/var/run/docker.sock` in the guest.
+
+Choose **Stop Docker Socket** to close it, or stop the VM (which closes the tunnel first).
+
+</Step>
+<Step>
+
+### Create the `kiln` context
+
+In **Runtime Actions**, choose **Create Docker Context**. This creates a Docker context named `kiln` that points at the Unix socket. It doesn't make that context active.
+
+</Step>
+<Step>
+
+### Address Kiln explicitly
+
+```sh title="Use the Kiln Docker engine"
+docker --context kiln ps
+docker --context kiln compose up -d
+docker --context kiln buildx build --load -t my-image:dev .
+```
+
+Or point tools directly at the socket:
+
+```sh title="Using DOCKER_HOST"
+export DOCKER_HOST="unix://$HOME/.kiln/docker.sock"
+docker ps
+```
+
+</Step>
+</Steps>
+
+<Callout type="warn" title="The socket grants full Docker control">
+  Anyone who can access `~/.kiln/docker.sock` has Docker-daemon-level control inside the guest. The socket is opt-in, owned by your user, and never started automatically.
+</Callout>
+
+## Inspecting the guest
+
+- **Runtime Actions → Open Guest Shell** opens an interactive terminal in the Ubuntu VM. Use it to run `docker`, `systemctl`, or look around `/home/ubuntu/kiln-compose`.
+- **Runtime Actions → Trim Disk** runs `fstrim` in the guest so the sparse disk image on your Mac can shrink. **Clean Share Cache** clears staged mounts under `~/.kiln/shares`.
+- **Runtime Actions → Start/Stop Kubernetes** controls the optional k3s cluster. See [Kubernetes](/docs/user/kubernetes).
+- If the VM is stopped, `docker --context kiln` fails. Start the VM and start the Docker socket again.
+- Published container ports are forwarded on the Mac side and re-applied around container restarts.
+
+## What the VM doesn't do
+
+- It isn't a general-purpose Linux desktop. Use [Linux machines](/docs/user/machines) for standalone VMs.
+- It doesn't run or emulate x86 images.
+- It doesn't replace Apple Container; Apple Container remains the default runtime.
+- The app never switches your active Docker context, never starts the VM automatically, and never deletes the VM disk.
+
+## If something goes wrong
+
+- **First boot fails:** read `~/.kiln/boot.log` for the failing step. Make sure QEMU is installed and the Mac has network access.
+- **Resource changes don't apply:** save in Settings, then stop and restart the VM. The running guest isn't resized.
+- **`docker --context kiln` can't connect:** the VM must be running and the Docker socket must be started. The `kiln` context is a separate step.
+- **A bind mount is read-only:** add its folder under Live file shares, save, and restart the VM. See [Troubleshooting](/docs/user/troubleshooting).
+
+<Cards>
+  <Card icon={<Cable />} title="CLI bridge internals" description="How the socket tunnel, forward ledger, and contexts are implemented." href="/docs/developers/docker-provider" />
+  <Card icon={<FolderSync />} title="Staged vs live shares" description="Read-only content-addressed staging and the read-write share allow-list." href="/docs/developers/docker-provider#file-shares" />
+  <Card icon={<TriangleAlert />} title="Troubleshooting" description="Boot log, port conflicts, and recovery tips." href="/docs/user/troubleshooting" />
+</Cards>

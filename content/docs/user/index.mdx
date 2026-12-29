@@ -1,0 +1,93 @@
+---
+title: User Guide
+description: How to install Kiln, run containers, and use the macOS app with Apple Container or the Kiln Docker VM.
+icon: BookOpen
+---
+
+import { Boxes, Cable, Container, Database, Globe, HardDrive, Package, Server, ShieldCheck, Ship } from 'lucide-react';
+
+Kiln is a Mac app for running containers on Apple Silicon. It works with two runtimes: **Apple Container** (the default, running natively on macOS) and the **Kiln Docker VM** (an Ubuntu VM for Docker-only features). Standalone Linux machines live on their own page and don't depend on either runtime.
+
+This guide follows the app in the order you'll use it. Each page explains what to click, what happens next, and what's different between the two runtimes. When something only works on one runtime, the page says so up front.
+
+<Callout type="warn" title="Pre-release software">
+  Kiln is pre-release. Builds from GitHub releases are ad-hoc or Apple Development signed and **not notarized**, so macOS may ask you to approve the app the first time. Features marked **Docker VM only** or **Apple Container only** are unavailable on the other runtime.
+</Callout>
+
+## Start here
+
+<Steps>
+<Step>
+
+### Install Kiln
+
+Check the requirements, install a pre-release build or compile from source, and start your first runtime.
+
+[Installation and first run →](/docs/user/installation)
+
+</Step>
+<Step>
+
+### Learn the window
+
+See where the sidebar, toolbar, row menus, command palette, and Settings live.
+
+[Interface tour →](/docs/user/interface-tour)
+
+</Step>
+<Step>
+
+### Run a container
+
+Create a container, publish a port on localhost, and open its logs, shell, or live stats.
+
+[Containers →](/docs/user/containers)
+
+</Step>
+<Step>
+
+### Choose a runtime
+
+Use Apple Container for native workloads, or start the Docker VM when you need Compose, checkpoints, or Kubernetes.
+
+[Providers compared →](/docs/user/providers)
+
+</Step>
+</Steps>
+
+## Everyday tasks
+
+<Cards>
+  <Card icon={<Container />} title="Containers" description="Create, start, inspect, and remove containers." href="/docs/user/containers" />
+  <Card icon={<Database />} title="Quick databases" description="Launch PostgreSQL, MySQL, MariaDB, MongoDB, Redis, or Valkey." href="/docs/user/quick-databases" />
+  <Card icon={<Package />} title="Images" description="Pull, run, build, tag, push, save, and load images." href="/docs/user/images" />
+  <Card icon={<HardDrive />} title="Volumes and networks" description="Create storage and networks, check disk usage, and prune." href="/docs/user/storage" />
+</Cards>
+
+## Docker VM features
+
+<Cards>
+  <Card icon={<Boxes />} title="Docker Compose" description="Run Compose projects on the Docker VM, or the smaller Apple subset." href="/docs/user/compose" />
+  <Card icon={<Container />} title="Kiln Docker VM" description="Start the VM, size it, share folders, and use the Docker CLI socket." href="/docs/user/docker-vm" />
+  <Card icon={<Ship />} title="Kubernetes" description="Opt-in single-node k3s inside the Docker VM." href="/docs/user/kubernetes" />
+  <Card icon={<Cable />} title="Checkpoints" description="Save and restore Docker container state with CRIU." href="/docs/user/checkpoints" />
+</Cards>
+
+## More
+
+<Cards>
+  <Card icon={<Globe />} title="Local domains" description="Serve published containers at name.kiln.local over HTTP and HTTPS." href="/docs/user/local-domains" />
+  <Card icon={<Server />} title="Linux machines" description="Standalone Ubuntu ARM64 VMs with snapshots, export, and passthrough." href="/docs/user/machines" />
+  <Card icon={<ShieldCheck />} title="Troubleshooting" description="Fixes for common runtime, VM, and feature problems." href="/docs/user/troubleshooting" />
+</Cards>
+
+## Good to know first
+
+- **The two runtimes are separate.** Apple Container and the Kiln Docker VM have their own containers, images, volumes, and networks. Switching the sidebar picker doesn't stop the other runtime, and Kiln never falls back to the other one when something fails.
+- **Published ports default to localhost.** Port mappings such as `8080:80` bind on `127.0.0.1`, not on your LAN.
+- **Nothing polls in the background.** Press `⌘R` to refresh a list. Live stats only sample while their window is open.
+- **Output is capped.** The engine limits command output to 512 KiB and applies timeouts so a stuck command can't run forever.
+
+<Callout type="info" title="Looking for an exact action, file, or shortcut?">
+  The [Reference](/docs/reference) lists every engine action, state file, environment variable, and keyboard shortcut.
+</Callout>

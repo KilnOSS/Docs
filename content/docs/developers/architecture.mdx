@@ -1,0 +1,166 @@
+---
+title: Architecture
+description: How the SwiftUI shell, Rust engine, providers, and guest runtimes fit together — and the rules that keep them decoupled.
+icon: Network
+---
+
+import { Boxes, Cable, Database, Gauge, ShieldCheck, Workflow } from 'lucide-react';
+
+Kiln has exactly two executable pieces: the SwiftUI app (`Kiln`) and a bundled command-line engine (`kiln-engine`). The engine is spawned per request, prints one JSON reply, and exits.
+
+Everything else — Apple Container, the Docker VM, Linux machines, and the app's `~/.kiln` state — is reached through that boundary.
+
+```mermaid title="Process and runtime topology"
+flowchart TB
+  App["Kiln.app<br/>SwiftUI · macOS 14+"]
+  Engine["kiln-engine<br/>Rust binary bundled in Kiln.app/Contents/MacOS"]
+  Apple["Apple Container<br/>/usr/local/bin/container · no VM"]
+  Machines["Linux machines<br/>QEMU/HVF Ubuntu ARM64 VMs"]
+
+  subgraph DockerVM["Docker VM · QEMU/HVF Ubuntu 24.04 ARM64"]
+    direction TB
+    Docker["Docker Engine + Compose"]
+    CRIU["CRIU checkpoints (opt-in)"]
+    K3s["k3s Kubernetes (opt-in)"]
+    SSH["SSH tunnel · 127.0.0.1:55229"]
+    SSH --> Docker
+    Docker --> CRIU
+    Docker --> K3s
+  end
+
+  App -->|"argv: provider, action, args"| Engine
+  Engine -.->|"one JSON reply · PTY / stream frames"| App
+  Engine -->|"apple"| Apple
+  Engine -->|"docker"| SSH
+  Engine -->|"machine"| Machines
+```
+
+## Responsibilities
+
+| Layer | Owns | Never does |
+| --- | --- | --- |
+| **SwiftUI app** (`app/Sources`) | Windows, tables, sheets, menus, command palette, terminal UI, Settings, inventory cache, local domains proxy/CA (app-side), update check | Parse provider-specific output; fall back to another provider |
+| **Rust engine** (`engine/src`) | Argument validation, provider dispatch, normalization into rows/JSON, bounded I/O, PTY bridging, SSH/QMP plumbing, share staging, forward ledger, k3s/checkpoint setup, machine lifecycle | Hold long-lived UI state or poll in the background |
+| **Runtime** (Apple Container / Docker guest / machine guest) | Actual containers, images, volumes, networks, VMs, cluster | Know about Kiln except through the state and resources Kiln creates |
+
+The app never invokes `container` or `docker` for inventory and lifecycle actions. It only talks to `kiln-engine`.
+
+The one intentional exception is the **Docker CLI bridge**: users may point their own `docker` CLI at Kiln's opt-in socket/context, and the engine uses the host `docker` binary only to create the `kiln` context via `docker context create`.
+
+## Request lifecycle
+
+<Steps>
+<Step>
+
+### Build the argument vector
+
+`Reply.request(provider, arguments)` in Swift spawns the bundled engine with the provider token and action arguments as separate argv entries. No shell is involved on the host.
+
+</Step>
+<Step>
+
+### Validate before dispatch
+
+`engine/src/main.rs` validates required arguments, identifiers, ports, log line counts, stop timeouts, and paths before constructing any runtime command. Identifiers cannot start with `-`; references and options are checked by shape.
+
+Invalid input fails fast with an `invalid` error instead of reaching the runtime.
+
+</Step>
+<Step>
+
+### Run with bounded output
+
+`engine/src/engine/output.rs` drains child pipes through non-blocking workers with a **512 KiB** cap and a **600 second** command ceiling.
+
+Chatty commands still drain fully so the child never blocks on a full pipe, but only the capped prefix (or tail, for logs/errors) is kept. Output that exceeds the cap is marked with a truncation notice.
+
+</Step>
+<Step>
+
+### Reply with JSON
+
+Success replies are `{"output": "..."}`, `{"items": [...]}`, or both. Failures are `{"error": "...", "code": "..."}` with exit status 1.
+
+The Swift `Reply` decoder accepts any of these shapes, keeps only the last 512 KiB of output text, and treats missing fields as empty.
+
+</Step>
+<Step>
+
+### Invalidate and refresh
+
+After a mutating action the app invalidates the affected provider's inventory entries and refreshes the current table. Nothing needs to be polled; the UI re-renders from the reply and the next inventory read.
+
+</Step>
+</Steps>
+
+Three action shapes do not follow the JSON reply contract:
+
+- **Streaming** — `logs-follow` writes newline-delimited JSON frames to stdout (`{"line": "…"}`, `{"error": "…", "code": "…"}`, `{"exit": n}`) and never emits a final one-shot reply. Individual log lines are capped at 60 KiB.
+- **PTY sessions** — `exec -it`, `exec-shell`, and `guest-shell` run on a local pseudo-terminal, exchange newline-delimited JSON frames (`{"out": "<base64>"}`, `{"exit": n}`, `{"error": "…"}` from the engine; `{"in": "<base64>"}`, `{"resize": {"cols", "rows"}}`, `{"close": true}` from the app), and exit with the child's exit code without printing a JSON reply.
+- **Truncated lists** — list actions cap rows (5,000 for provider resources, 500 for Kubernetes) and attach an `output` note when rows were dropped.
+
+## Normalization lives in the engine
+
+The app's `Row` model is the same whether it is showing Apple Container or Docker. The engine projects provider output into that shape:
+
+- **Apple Container** returns JSON arrays; the engine parses the array once and streams rows.
+- **Docker** prints one JSON object per line (`--format '{{json .}}'`); the engine maps line by line rather than materializing an intermediate array.
+- **Stats** are normalized into a common dashboard shape (`cpu`, `memory`, `networkRx`, `networkTx`, `processes`, `health`, `restartCount`), with Docker filling health and restart count from inspect data.
+- **Storage** has a normalized per-resource row form on Apple (`disk json`) and raw `system df` text on Docker.
+
+If you add a feature, keep provider-specific parsing in Rust. The Swift UI should only branch on the **provider** for actions that genuinely exist on one provider, not to parse strings.
+
+## Caching and no-polling rules
+
+The app's `Inventory` class caches list replies per `(provider, resource)`:
+
+| Property | Value |
+| --- | --- |
+| Lifetime | 20 seconds (compiled-in default) |
+| Capacity | 15 entries, LRU eviction |
+| In-flight requests | Coalesced — concurrent loads share one engine call |
+| Failures | Never cached |
+| Invalidation | Per provider, or per resource within a provider |
+| Listing timeout | 30 seconds |
+| Action timeout | 600 seconds (matches the engine ceiling) |
+| Retained output | 512 KiB per reply, tail-kept |
+
+Every deliberate refresh (`⌘R`), provider switch, and mutation invalidates the relevant cache entries first, so the lifetime only avoids duplicate engine spawns when moving between pages. Tests in `app/Tests/InventoryTests.swift` pin these invariants.
+
+Mutating actions (pull, run, delete, prune, start/stop, K8s forwards, machine lifecycle) also invalidate or refresh explicitly. Long-lived views that need periodic data — live container stats and the Kubernetes status — sample only while open, and stop when closed.
+
+The menu bar extra reports "Not checked" until asked and never polls.
+
+## Safety boundaries
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Input validation" description="Every identifier, port, mount, and path is validated in the engine before it reaches argv or a guest shell." href="/docs/developers/security" />
+  <Card icon={<Cable />} title="Network exposure" description="Ports bind to loopback; forwards use QEMU/slirp or Apple's loopback publish rather than host wildcard listeners." href="/docs/developers/docker-provider#port-forwarding" />
+  <Card icon={<Database />} title="State isolation" description="All Kiln state lives under ~/.kiln with owner-only modes where secrets or sockets are involved." href="/docs/reference/state-files" />
+</Cards>
+
+Concrete examples of the rules in code:
+
+- **No force removal.** Removal passes the resource kind explicitly and never adds `--force`; in-use resources fail with `in-use` or `running`.
+- **Loopback publishing.** Apple publishes `-p 127.0.0.1:host:guest`; Docker publishes inside the guest and QEMU's slirp exposes only `127.0.0.1` host forwards via QMP. The Docker VM's SSH port `55229` is reserved and never a publish target.
+- **Staged shares.** Docker bind mounts are copied into content-addressed staging under `~/.kiln/shares` and mounted read-only unless the folder is one of at most eight configured live-share roots. The export root is fixed and never user-controlled.
+- **Boundary quoting.** Docker arguments are single-quoted into the remote SSH command with a correct `'\"'\"'` splice (`push_quoted`). Guest helper scripts are sent on stdin or as fixed text, not interpolated into shell words.
+- **No Rosetta, no x86.** Apple builds pin `--platform linux/arm64`; k3s and machine images verify arm64 artifacts and SHA-256 checksums.
+
+## The app-side local domains stack
+
+Local domains are the main piece of logic that lives in Swift rather than the engine:
+
+- `DomainsProxy.swift` implements loopback HTTP and HTTPS listeners plus a UDP/TCP DNS responder for `kiln.local`, routing `<container>.kiln.local` to the loopback ports published by running containers.
+- `DomainHost` parses and validates host labels; only names Kiln knows resolve.
+- `DomainCertificates.swift` (in `LocalDomains.swift`) creates a local CA and wildcard leaf with `/usr/bin/openssl`, stores keys under `~/.kiln/domains`, and imports identity material through `SecPKCS12Import`.
+- `LocalDomainsInstaller` writes `/etc/resolver/kiln.local` and manages keychain trust with administrator approval, only on explicit Install/Uninstall.
+
+The engine is not involved in serving domains; it only creates the published ports on `127.0.0.1` that the proxy targets.
+
+<Cards>
+  <Card icon={<Workflow />} title="Repository tour" description="Where each module and script lives." href="/docs/developers/repository-tour" />
+  <Card icon={<Gauge />} title="Docker provider" description="The heaviest part of the engine." href="/docs/developers/docker-provider" />
+  <Card icon={<Boxes />} title="SwiftUI app internals" description="Workspace, feature models, and tests." href="/docs/developers/ui" />
+</Cards>
+

@@ -1,0 +1,99 @@
+---
+title: Volumes and networks
+description: Manage named volumes and networks, enable IPv6, check storage usage, and reclaim disk space.
+icon: HardDrive
+---
+
+import { HardDrive, Network } from 'lucide-react';
+
+The **Volumes** (`⌘3`) and **Networks** (`⌘4`) pages list resources on the selected runtime. Use **+** in the toolbar to create a named volume or network. Deletes always ask for confirmation first, and Kiln never forces removal of a resource that's in use.
+
+## Volumes
+
+A named volume keeps data outside a container's writable layer, so you can remove or replace the container without losing the data.
+
+<Screenshot
+  src="/screenshots/volumes.png"
+  alt="The Volumes page in Kiln on Apple Container, listing two volumes, kiln-check-1223-vol and kiln-vol-1223, with their format and creation timestamps."
+  caption="The Volumes page on Apple Container. The + button creates a named volume; each row has a ⋯ menu for inspect, copy ID, and remove."
+  width={1600}
+  height={1000}
+/>
+
+- **Create:** click **+** on the Volumes page, enter a name, and click **Create**.
+- **Mount:** on Apple Container, enter the volume name under **Volume at `/data`** in the **New container** sheet. On both runtimes, volumes are also created and mounted by Compose projects and Quick Database presets.
+- **Export / Import (Docker VM only):** open a volume's `⋯` menu and choose **Export Volume…** or **Import into Volume…**. The archive is a tar of the volume's contents at its mount point in the guest, streamed over SSH. Importing extracts over the existing contents. If an export fails, Kiln doesn't leave a partial file behind.
+- **Inspect / Copy ID / Remove:** available from the same row menu. Removing a volume that's still in use fails; remove the container using it first.
+
+<Callout type="info" title="Volumes outlive containers">
+  Removing a container keeps its volumes. Quick databases create a dedicated volume named `kiln-<name>-data-<suffix>`; delete that volume when you no longer need the database files.
+</Callout>
+
+## Networks
+
+<Screenshot
+  src="/screenshots/networks.png"
+  alt="The Networks page in Kiln on Apple Container, showing the default network and kiln-net-1223, both with the nat driver and IPv4 subnets."
+  caption="The Networks page on Apple Container. Default and user-created networks appear with their driver, subnet, and a ⋯ menu."
+  width={1600}
+  height={1000}
+/>
+
+### Create a network
+
+1. Press `⌘4` to open Networks.
+2. Click **+**, enter a name, and click **Create**.
+3. If you need IPv6, turn on **Enable IPv6** before creating the network.
+
+### IPv6 by runtime
+
+- **Apple Container** requires an explicit IPv6 subnet in CIDR form, such as `fd00:1234::/64`.
+- **Kiln Docker VM** accepts an optional custom subnet. If you leave it empty, Docker picks one.
+
+Subnets are validated as IPv6 CIDR ranges (prefix length 1–128) before they reach the runtime.
+
+### Attach containers
+
+- **Apple Container:** choose the network in the **New container** sheet, or mount it through a Compose project.
+- **Docker VM:** use a Compose project, or open the network's `⋯` menu and choose **Connect Container…**. **Disconnect Container…** detaches a container without forcing it; other networks the container belongs to stay connected.
+
+The **Host network (Docker VM)** toggle in the New container sheet is separate from named networks. It shares the Linux VM's network namespace, not macOS networking, and published-port forwarding is disabled in that mode.
+
+## Storage usage
+
+Open **Runtime Actions → Storage Usage** from the bottom-left runtime card, or press `⇧⌘D`. The sheet shows a row for images, containers, and volumes, with total count, active count, size, reclaimable space, and capacity, plus a summary bar at the bottom.
+
+- **Refresh** reads usage again.
+- **Copy Summary** copies the summary as text.
+- **Prune** removes unused resources of one kind at a time, after its own confirmation.
+
+Storage sources differ by runtime: Apple Container reads `container system df`; the Docker VM reads `docker system df` inside the guest.
+
+## Reclaiming space
+
+The **Prune** menu in Storage Usage works on both runtimes. Each entry opens a destructive confirmation before anything is removed:
+
+| Prune menu item | What it removes |
+| --- | --- |
+| **Stopped Containers…** | Every stopped container. Running and paused containers are kept; images and volumes aren't touched. |
+| **Unused Images…** | Images not used by any container. |
+| **Unused Networks…** | Networks with no containers attached. |
+| **Unused Volumes…** | Volumes not used by any container. |
+| **Unused Resources…** (Docker VM) | Same as `docker system prune -af --volumes`: unused containers, networks, images, build cache, and **volumes**. |
+| **Build Cache…** (Docker VM) | Cached build layers, same as `docker builder prune -af`. |
+
+Kiln never prunes on its own or during a refresh.
+
+Two more Docker VM cleanup actions live in **Runtime Actions**:
+
+- **Trim Disk** runs `sudo -n fstrim -av` in the guest so the sparse disk image on your Mac can reuse blocks the guest filesystem no longer needs.
+- **Clean Share Cache** removes the staged read-only bind-mount cache under `~/.kiln/shares` and reports how many entries and bytes were freed. Running containers keep their mounts; the next run stages files again on demand.
+
+<Callout type="warn" title="Some cleanup is Docker VM only">
+  Per-type pruning (stopped containers, unused images, networks, and volumes) works on both runtimes. Trim Disk, Clean Share Cache, full Unused Resources pruning, and Build Cache pruning are available only with the Kiln Docker VM. On Apple Container, use Apple's `container` tools for anything beyond per-type prune.
+</Callout>
+
+<Cards>
+  <Card icon={<Network />} title="Engine action reference" description="Exact commands behind create-network, create-volume, prune-resource, prune, and clean-shares." href="/docs/reference/actions" />
+  <Card icon={<HardDrive />} title="Docker VM guide" description="Where the guest disk lives, how it grows, and how to claim space back." href="/docs/user/docker-vm" />
+</Cards>

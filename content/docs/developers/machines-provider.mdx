@@ -1,0 +1,112 @@
+---
+title: Linux machines provider
+description: How the engine runs standalone QEMU guests — image pinning, disk layout, identity reset, cloning, snapshots, export/import, and device passthrough.
+icon: Server
+---
+
+import { FolderTree, History, Server } from 'lucide-react';
+
+The `machine` provider (`kiln-engine machine …`) is separate from the Apple/Docker runtime boolean.
+
+Machines are standalone QEMU guests managed by `engine/src/providers/machine.rs`; they do not use Apple Container, Docker, or the Docker VM, and they appear on the **Machines** page regardless of the selected runtime.
+
+## Image, disk, and QEMU
+
+### Image and requirements
+
+- QEMU binaries at `/opt/homebrew/bin/qemu-system-aarch64` and `/opt/homebrew/bin/qemu-img`; UEFI firmware at `/opt/homebrew/share/qemu/edk2-aarch64-code.fd`.
+- An Apple Silicon host: `ensure_native_arm()` refuses non-aarch64 execution so a translated engine can never hand an x86 guest to HVF.
+- Ubuntu 24.04 LTS arm64 is pinned to a dated serial URL with a hard-coded SHA-256 digest. The digest is the trust anchor; downloads are verified before use and cached under `~/.kiln/images/`.
+- Host limits: CPUs must fit the host, memory is at least 1024 MiB and at most half the host's memory (checked via `sysctl`).
+
+### Machine directory
+
+Every machine has an owner-only directory under `~/.kiln/machines/<name>/` with a `.lock` file serializing mutations:
+
+| File | Purpose |
+| --- | --- |
+| `machine.json` | Schema-tagged config: name, distro/version/arch, image SHA-256, CPUs, memory, disk size, SSH user/host/port, creation time, optional USB and serial passthrough. |
+| `disk.qcow2` | Per-machine qcow2 overlay backed by the shared base image. |
+| `id_ed25519`, `id_ed25519.pub` | Per-machine host-side SSH key pair (ed25519). |
+| `known_hosts`, `ssh_config` | SSH identity material and generated client config. |
+| `seed.iso` | Cloud-init `cidata` seed with the public key and user setup. |
+| `serial.log`, `serial.log.1` | Serial console output; rotated and read by `logs`. |
+| `qmp.sock`, `vm.pid` | QMP monitor socket and QEMU PID while relevant. |
+
+Names are strict DNS labels: lowercase letters, digits, and `-`, at most 63 characters, starting and ending with a letter or digit.
+
+### QEMU shape
+
+`qemu_args()` builds `-machine virt,accel=hvf,highmem=off`, `-cpu host`, SMP and memory from the machine config, an explicit iothread, a disk drive on that iothread, and a cloud-init seed drive.
+
+Networking is user-mode slirp with a **single loopback SSH forward** on the machine's allocated port (55230–55329); there is no Rosetta or x86 option. The process is detached with stdout/stderr redirected to the serial log.
+
+- `start` is the only action that boots a machine. `list`, `catalog`, `ssh-config`, and `logs` are read-only and never boot anything.
+- `stop <name> [--force]` asks the guest to power down gracefully (ACPI `system_powerdown` via QMP) and waits up to 30 seconds, then escalates to `SIGTERM` (5 seconds) and `SIGKILL` (5 seconds). With `--force` it skips the graceful request, sends QMP `quit` with a 10-second wait, and then escalates the same way.
+- `delete <name> [--force]` refuses to remove a running or unreachable machine unless `--force` is passed, in which case it force-stops the machine first. It verifies the target is a real directory (not a symlink) directly inside `~/.kiln/machines` with the matching name, then removes the machine directory and its disk. Shared cached base images are left untouched.
+- Starting an already-running machine reports that state instead of spawning a second QEMU.
+
+## Machines and snapshots
+
+### Identity, clone, export, import
+
+The engine treats machine identity carefully so copies do not collide on a network:
+
+- **Clone** (`clone <source> <new>`) requires both machines stopped (the source is locked during the clone) and a free name. It copies the disk with the same resources, generates a **new SSH key pair**, allocates a **new SSH port**, and on first boot the guest refreshes `machine-id` and SSH host keys so the clone is not an identity duplicate.
+- **Export** (`export <name> <dest>`) requires the machine to be stopped and writes a self-contained `.kiln-machine` package: `machine.json`, `base.qcow2` (the base image), and `disk.qcow2` rebased to reference `base.qcow2`. It omits the host SSH private key. Files inside the guest, including the guest's `authorized_keys`, remain in the disk; snapshots are not preserved.
+- **Import** (`import <source> <name>`) validates the package, creates a new machine with a **new host SSH key and port**, copies the disk, and marks it for first-boot identity refresh. The source package is left untouched.
+
+Because base images are pinned by SHA-256, import checks that the packaged base matches the expected image rather than trusting whatever is inside.
+
+### Snapshots
+
+Snapshots use `qemu-img snapshot` on the offline `disk.qcow2` only:
+
+```sh
+kiln-engine machine snapshots <name>
+kiln-engine machine snapshot-create  <name> <snapshot>
+kiln-engine machine snapshot-restore <name> <snapshot>
+kiln-engine machine snapshot-delete  <name> <snapshot>
+```
+
+- Every snapshot action requires the machine to be stopped and validates that the disk is a compatible qcow2 overlay.
+- Snapshot names follow the same rule as checkpoints: 1–64 characters, alphanumeric first, then letters, digits, `_`, `.`, `-`.
+- Creation refuses an existing name. Restore requires the snapshot to exist and **discards all disk changes** made after it. Deleting a snapshot is permanent.
+- Snapshots are disk-only: memory state, CPU registers, and attached devices are not captured.
+
+### Resources and devices
+
+- `set-resources <name> <cpus> <memoryMiB>` requires the machine to be stopped, applies the same host checks as `create`, and takes effect on the next start.
+- `set-passthrough <name> <usb vendor:product|""> <serial /dev/cu.*|"">` requires the machine to be stopped. USB IDs must be four hex digits on each side of `:` (normalized to lowercase). Serial paths must be `/dev/cu.*`, contain no whitespace or `..`, and resolve to an existing character device or symlink to one. Empty strings clear the setting. Both apply on the next start.
+- `devices` lists candidate serial devices from `/dev/cu.*` and a USB list. On macOS the USB candidate list is currently always empty — the user supplies the `vendor:product` ID directly.
+
+<Callout type="warn" title="Passthrough access is a host permission">
+  A passed-through USB or serial device is opened by QEMU running as your user. macOS may require Full Disk Access or specific device entitlements, and a device already claimed by another process cannot be attached.
+
+  Only pass devices you are willing to hand to the guest.
+</Callout>
+
+### SSH config and logs
+
+- `ssh-config <name>` returns a ready-to-use SSH config block pointing at `127.0.0.1` on the machine's port with the per-machine key and `known_hosts` file. It works whether the machine is running or stopped and never starts it.
+- `logs <name> [lines]` reads the tail of `serial.log` without booting the machine. The default is 200 lines; the range is clamped to 1–5000 and the read itself is bounded to the last 256 KiB before splitting lines.
+
+## Error codes
+
+`machine::error_code` adds machine-specific mappings before delegating to the generic provider classifier:
+
+| Condition | Code |
+| --- | --- |
+| Mention of `checksum-mismatch` | `checksum-mismatch` |
+| SSH port exhausted / no free SSH port | `port-in-use` |
+| `timed out` / `timeout:` | `timeout` |
+| `already exists` / `in progress` | `in-use` |
+| `is running` / `running but` | `running` |
+| missing machine/snapshot | `not-found` |
+| everything else | generic classification (`invalid`, `runtime`, …) |
+
+<Cards>
+  <Card icon={<Server />} title="Machine action reference" description="Every machine action, argument, and constraint." href="/docs/reference/machine-actions" />
+  <Card icon={<History />} title="Linux machines guide" description="The user-facing view of the same lifecycle." href="/docs/user/machines" />
+  <Card icon={<FolderTree />} title="State files" description="Machine directories, locks, and shared images." href="/docs/reference/state-files" />
+</Cards>

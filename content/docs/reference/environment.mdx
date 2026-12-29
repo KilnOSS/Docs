@@ -1,0 +1,90 @@
+---
+title: Environment variables, tools, and ports
+description: Environment variables the app, engine, scripts, and this documentation site read, the host tools Kiln expects, and the fixed ports it uses.
+icon: Variable
+---
+
+import { FileCode2, FlaskConical, Terminal } from 'lucide-react';
+
+Kiln needs very little environment configuration. The app runs as a normal macOS GUI application; the engine inherits the app's environment when spawned. The variables below are read by the engine, the build/test/release scripts, or this documentation site.
+
+## Runtime environment
+
+| Variable | Read by | Purpose |
+| --- | --- | --- |
+| `HOME` | Engine (`providers/vm.rs`, machine provider, share code) | Locates `~/.kiln` for the Docker VM, machines, shares, and domains. The engine has no separate home override; `KILN_HOME` is **not** read by the engine. |
+| `PATH` | Engine, indirectly | Used only to resolve the host `docker` CLI when creating the optional `kiln` Docker context (`docker context inspect/create`). All other host tools use fixed paths (`/usr/bin/ssh`, `/bin/bash`, `/usr/bin/openssl`, `/opt/homebrew/bin/qemu-*`, `/usr/local/bin/container`). |
+| `DOCKER_HOST` | Your own Docker CLI tools | Set to `unix://$HOME/.kiln/docker.sock` (or `d.sock`) to talk to the Kiln Docker VM without a context. The menu bar extra can copy this value. Kiln itself does not read it to find Docker. |
+
+The app does not require any environment variables to launch normally.
+
+## Host tools and fixed paths
+
+| Tool | Expected location | Used for |
+| --- | --- | --- |
+| Apple `container` | `/usr/local/bin/container` | Default provider. |
+| `qemu-system-aarch64`, `qemu-img` | `/opt/homebrew/bin/` | Docker VM and Linux machines. |
+| QEMU UEFI firmware | `/opt/homebrew/share/qemu/edk2-aarch64-code.fd` | Linux machines (UEFI boot). |
+| `ssh` | `/usr/bin/ssh` | Docker VM transport, socket tunnel, Kubernetes API tunnel and forwards. |
+| `openssl` | `/usr/bin/openssl` | Local domains CA and leaf certificates. |
+| `docker` | Via `PATH` | Only `docker context inspect/create` for the opt-in `kiln` context. |
+| `curl`, `hdiutil`, `makehybrid` | System tools | `provision.sh` downloads, packaging DMG creation, machine cloud-init seed creation. |
+
+## Build and release
+
+| Variable | Read by | Purpose |
+| --- | --- | --- |
+| `KILN_SIGN_IDENTITY` | `build.sh` | Overrides signing identity selection. Without it, `build.sh` picks the first `Developer ID Application:` identity, then any identity, then ad hoc (`-`). |
+| `KILN_NOTARY_PROFILE` | `build.sh`, `scripts/notarize.sh` | Name of a stored `notarytool` keychain profile. When set with a Developer ID identity, `build.sh` notarizes the app; `notarize.sh` refuses non-Developer-ID signatures. Credentials are never passed on the command line. |
+| `RUSTFLAGS` | `build.sh` | Preserved and extended with `-C force-unwind-tables=no` for the release engine build. |
+
+## Testing and benchmarks
+
+| Variable | Read by | Default | Purpose |
+| --- | --- | --- | --- |
+| `KILN_E2E` | `scripts/runtime-e2e.sh` | unset | Must be `1` to opt in; otherwise the script refuses to touch a runtime. |
+| `KILN_E2E_IMAGE` | `scripts/runtime-e2e.sh` | `alpine:3.22` | Container image for the disposable fixture. Pulled only when missing, removed afterwards if it pulled it. |
+| `KILN_ENGINE` | `runtime-e2e.sh`, `benchmark.sh` | `.build/Kiln.app/Contents/MacOS/kiln-engine` (E2E) / `engine/target/release/kiln-engine` (benchmark) | Engine binary under test. |
+| `KILN_E2E_CHECKPOINTS` | `scripts/runtime-e2e.sh` | `0` | Set `1` to also test Docker checkpoints (support must already be enabled; Docker must be on the right provider and no Apple-only mode). |
+| `KILN_E2E_K8S` | `scripts/runtime-e2e.sh` | `0` | Set `1` to also test Kubernetes against an already-running Kiln cluster. |
+| `KILN_KUBECTL` | `scripts/runtime-e2e.sh` | `kubectl` | `kubectl` binary for Kubernetes checks. |
+| `KILN_E2E_KUBECONFIG` | `scripts/runtime-e2e.sh` | `~/.kiln/k8s/kubeconfig` | Kubeconfig used by the Kubernetes E2E checks. |
+| `KILN_E2E_K8S_IMAGE` | `scripts/runtime-e2e.sh` | `busybox:1.36` | Workload image for the Kubernetes E2E checks. |
+| `KILN_HOME` | `scripts/benchmark.sh` only | `~/.kiln` | State directory used by the benchmark's SSH helper. Not an engine setting. |
+| `KILN_BENCH_RUNS` | `scripts/benchmark.sh` | `10` | Timed runs per non-Docker case. |
+| `KILN_BENCH_DOCKER_RUNS` | `scripts/benchmark.sh` | `30` | Timed runs per headline Docker case. |
+| `KILN_BENCH_WARMUP` | `scripts/benchmark.sh` | `3` (max 10) | Discarded warmup samples per case. |
+| `KILN_BENCH_SEED` | `scripts/benchmark.sh` | current epoch second | Seed for case ordering. |
+| `KILN_BENCH_COMPOSE_RUNS` | `scripts/benchmark.sh` | value of `KILN_BENCH_RUNS` | Docker Compose cycles (`config`, `up`, `ps`, `down`). |
+| `KILN_BENCH_MOUNT_RUNS` | `scripts/benchmark.sh` | `10` | Apple bind-mount runs. |
+| `KILN_BENCH_DOCKER_MOUNT_RUNS` | `scripts/benchmark.sh` | value of `KILN_BENCH_DOCKER_RUNS`, minimum 5 | Docker 9p host-share read runs. |
+| `KILN_BENCH_MOUNT_MB` | `scripts/benchmark.sh` | `100` | Payload size per bind-mount run, in MiB. |
+| `CONTAINER`, `DOCKER` | `scripts/benchmark.sh` | `/usr/local/bin/container`, `docker` | CLI paths used by the benchmark. |
+
+## Documentation site
+
+The site in this repository is a Next.js + Fumadocs app. Its only build-time variable is:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Public origin used for `metadataBase` and absolute Open Graph image URLs. Set it in the hosting environment so shared docs links preview correctly. |
+
+## Fixed ports on the host
+
+| Port | Service | Bound to | Configurable |
+| --- | --- | --- | --- |
+| `55229` | Docker VM SSH | `127.0.0.1` | No |
+| `55230–55329` | Linux machines SSH | `127.0.0.1` | Automatic allocation per machine |
+| `6445` | Kubernetes API tunnel | `127.0.0.1` | No |
+| `1024–65535` (except `6445`, `55229`) | Kubernetes port forwards | `127.0.0.1` | Chosen per forward |
+| `18080` (default) | Local domains HTTP proxy | `127.0.0.1` | Yes — Settings or `kiln.domainsProxy.port` |
+| `18443` | Local domains HTTPS proxy | `127.0.0.1` | No |
+| `15353` | Local domains DNS responder | `127.0.0.1` | No |
+
+Inside the Docker VM, k3s listens on guest port `6443`; Docker API ports `2375` and `2376` are reserved guest ports and cannot be used for published forwards.
+
+<Cards>
+  <Card icon={<Terminal />} title="Engine protocol" description="How the engine is invoked and what it returns." href="/docs/reference/engine-protocol" />
+  <Card icon={<FlaskConical />} title="Testing and CI" description="How the test and E2E variables are used." href="/docs/developers/testing" />
+  <Card icon={<FileCode2 />} title="State files and ports" description="Files and permissions under ~/.kiln." href="/docs/reference/state-files" />
+</Cards>

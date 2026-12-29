@@ -1,0 +1,136 @@
+---
+title: Building from source
+description: What build.sh compiles, how signing and notarization work, and how to run a tight development loop.
+icon: Hammer
+---
+
+import { Rocket, ShieldCheck, Terminal } from 'lucide-react';
+
+## Prerequisites
+
+- Apple Silicon Mac running macOS 14 or later.
+- Xcode Command Line Tools (`swiftc`, `actool`, `codesign`, `PlistBuddy`).
+- Rust with Cargo.
+- Optional for runtime testing: Apple Container at `/usr/local/bin/container`, QEMU from Homebrew for the Docker VM.
+
+## Build the app
+
+```sh title="From the repository root"
+./build.sh
+open .build/Kiln.app
+```
+
+`build.sh` is the only supported way to produce `Kiln.app`. It runs with `set -euo pipefail`, changes to the repository root, and performs these steps:
+
+<Steps>
+<Step>
+
+### Read the version
+
+Reads `CFBundleShortVersionString` and `CFBundleVersion` from `app/Info.plist` (currently `0.1.1`, build `2`).
+
+</Step>
+<Step>
+
+### Compile the icon and metadata
+
+Copies `Info.plist` into `.build/Kiln.app/Contents/`, compiles `app/Kiln.icon` with `actool` for macOS 14, and merges the generated icon keys into the bundle's plist.
+
+</Step>
+<Step>
+
+### Compile the Rust engine
+
+Runs `cargo build --locked --release -j 2` in `engine/` with `RUSTFLAGS="$RUSTFLAGS -C force-unwind-tables=no"` — the release profile uses `panic = abort`, so unwind tables are dead weight in a binary spawned per request. The optimized `kiln-engine` is copied into `.build/Kiln.app/Contents/MacOS/`.
+
+</Step>
+<Step>
+
+### Compile the Swift app
+
+Compiles all Swift files in one `swiftc -O -parse-as-library -target arm64-apple-macos14.0` invocation (Sources, Models, Views) to `.build/Kiln.app/Contents/MacOS/Kiln`.
+
+</Step>
+<Step>
+
+### Sign and verify
+
+Chooses a signing identity in this order: `KILN_SIGN_IDENTITY` if set, otherwise the first `Developer ID Application:` identity in the keychain, otherwise the first available identity, otherwise ad hoc (`-`).
+
+Signs the engine and the app with hardened runtime (`--options runtime`); Developer ID signatures get a secure `--timestamp`. Ad hoc/local signatures use `--timestamp=none`.
+
+Finally runs `codesign --verify --deep --strict`.
+
+</Step>
+<Step>
+
+### Optionally notarize
+
+If `KILN_NOTARY_PROFILE` is set, `scripts/notarize.sh` is called. `build.sh` refuses to notarize with a non-Developer-ID identity so a misconfiguration fails instead of producing an un-notarizable bundle.
+
+</Step>
+</Steps>
+
+Expected end of output:
+
+```text title="build.sh summary"
+Signing as: Developer ID Application: … (--timestamp)   # or "- (--timestamp=none)"
+Kiln 0.1.1 (2) built at …/.build/Kiln.app
+```
+
+<Callout type="warn" title="Local builds are not notarized">
+  Without a Developer ID identity and a notarytool keychain profile, builds are ad hoc or locally signed and Gatekeeper will not trust them on another Mac. That is expected for development and for the current pre-release artefacts.
+</Callout>
+
+## Development loop
+
+### Engine changes
+
+```sh title="Fast inner loop"
+cd engine
+cargo test --locked
+cargo build          # debug binary at engine/target/debug/kiln-engine
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+You can exercise the debug engine directly with `engine/target/debug/kiln-engine <apple|docker|machine> <action> …`; the CLI contract is documented in [Engine protocol](/docs/reference/engine-protocol). Note that the app always spawns the **bundled** release engine in `.build/Kiln.app/Contents/MacOS/kiln-engine`, so rebuild with `./build.sh` before testing UI changes.
+
+### Swift changes
+
+There is no Xcode project. Edit files under `app/Sources`, rebuild with `./build.sh`, and open `.build/Kiln.app`. For model-only work, compile and run the standalone Swift tests (see [Testing and CI](/docs/developers/testing#swift-tests)) which are much faster than a full build.
+
+### Provisioning changes
+
+`runtime/provision.sh` is embedded into the engine at compile time. After editing it, rebuild the engine (`./build.sh`) and re-provision a guest to test — existing VMs keep their current provisioning unless the script is applied again by the relevant action.
+
+## Packaging
+
+```sh title="After ./build.sh"
+./scripts/package.sh
+```
+
+`package.sh` reads the version from `Info.plist` and writes to `.build/`:
+
+| File | Contents |
+| --- | --- |
+| `Kiln-<version>.zip` | Zipped `Kiln.app` (`ditto -c -k --keepParent`), plus `.sha256`. |
+| `Kiln-<version>.dmg` | Compressed DMG with `Kiln.app` and an `/Applications` symlink, signed and verified, plus `.sha256`. |
+
+## Release workflow summary
+
+On a `v*` tag, `.github/workflows/release.yml` runs on `macos-latest`:
+
+1. `./build.sh`
+2. `codesign --verify --deep --strict .build/Kiln.app`
+3. `./scripts/package.sh`
+4. `gh release create … --prerelease` (or upload assets to an existing release) with the ZIP, DMG, and checksums. Release notes explicitly state that builds are ad hoc or Apple Development signed and not notarized unless a Developer ID is configured.
+
+See [Releasing](/docs/developers/releasing) for the full process and secrets notes.
+
+<Cards>
+  <Card icon={<Terminal />} title="Testing and CI" description="All automated checks and opt-in runtime tests." href="/docs/developers/testing" />
+  <Card icon={<Rocket />} title="Releasing" description="Versioning, tags, packaging, and notarization." href="/docs/developers/releasing" />
+  <Card icon={<ShieldCheck />} title="Security model" description="Signing, permissions, and trust boundaries." href="/docs/developers/security" />
+</Cards>
+

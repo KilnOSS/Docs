@@ -1,0 +1,132 @@
+---
+title: Releasing
+description: Version numbers, release scripts, tags, workflows, signing and notarization, and what pre-release artefacts contain.
+icon: Tag
+---
+
+import { CircleCheck, Package, Tag } from 'lucide-react';
+
+Kiln currently publishes **pre-release developer builds** only. There is no auto-update channel: the app's update check runs only when you choose **Check for Updates…** and simply opens the GitHub releases page.
+
+## Version numbers
+
+| Place | Current value | Notes |
+| --- | --- | --- |
+| `app/Info.plist` | `CFBundleShortVersionString` `0.1.1`, `CFBundleVersion` `2` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
+| `engine/Cargo.toml` | `kiln-engine` `0.2.0` | Engine crate version, versioned independently of the app bundle. |
+| `CHANGELOG.md` | Keep a Changelog, `0.x` pre-release | Document notable changes under `Unreleased` and move them on release. |
+
+Bundle identifier: `dev.kiln.Kiln`. Minimum macOS: 14.0. `SUFeedURL` in `Info.plist` points at the GitHub releases page; the app does not use an embedded updater framework.
+
+<Steps>
+<Step>
+
+### Bump versions
+
+Update `app/Info.plist` (`CFBundleShortVersionString` and `CFBundleVersion`), the changelog, and `engine/Cargo.toml` if the engine changed. Commit the changes on `main`.
+
+</Step>
+<Step>
+
+### Build and verify locally
+
+```sh title="Local release build"
+./build.sh
+codesign --verify --deep --strict .build/Kiln.app
+./scripts/package.sh
+```
+
+`package.sh` writes into `.build/`:
+
+| Artefact | How it is made |
+| --- | --- |
+| `Kiln-<version>.zip` + `.sha256` | `ditto -c -k --keepParent .build/Kiln.app`; SHA-256 via `shasum -a 256`. |
+| `Kiln-<version>.dmg` + `.sha256` | `hdiutil create -format UDZO` containing `Kiln.app` and an `/Applications` symlink; signed with the first keychain signing identity (or ad hoc) and verified; SHA-256 recorded. |
+
+</Step>
+<Step>
+
+### Tag and push
+
+```sh title="Publish a release"
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+Any `v*` tag triggers the release workflow.
+
+</Step>
+<Step>
+
+### Let the workflow publish
+
+`.github/workflows/release.yml` runs on `macos-latest` with `contents: write`:
+
+1. Install Rust stable and restore the Cargo cache.
+2. `./build.sh`
+3. `codesign --verify --deep --strict .build/Kiln.app`
+4. `./scripts/package.sh`
+5. `gh release create` with `--prerelease`, generated notes, and a note that the build is ad hoc or Apple Development signed and not notarized unless a Developer ID secret is configured. If the release already exists (workflow re-run), assets are uploaded with `--clobber` instead.
+
+</Step>
+<Step>
+
+### Verify the published assets
+
+Check that the ZIP, DMG, and both `.sha256` files are attached and that the checksums match a fresh download. On another Mac, Gatekeeper will block an ad hoc/notarization-less build; verify the SHA-256 and approve it explicitly.
+
+</Step>
+</Steps>
+
+## Signing behaviour in `build.sh`
+
+`build.sh` chooses an identity in this order:
+
+1. `KILN_SIGN_IDENTITY` if set.
+2. The first `Developer ID Application:` identity in the keychain.
+3. The first available signing identity.
+4. Ad hoc (`-`).
+
+It signs `kiln-engine` and `Kiln.app` with `--options runtime` (hardened runtime). Developer ID signatures receive a secure `--timestamp`; ad hoc/local signatures use `--timestamp=none`. It then verifies both with `codesign --verify --deep --strict`.
+
+`package.sh` signs the DMG with the first keychain signing identity (ad hoc if none) and verifies it. Re-signing after stapling invalidates a notarization ticket, so sign the DMG before notarizing it.
+
+## Notarization
+
+Notarization is optional and requires a Developer ID identity and a stored `notarytool` keychain profile. Credentials never live in the repository or on a command line.
+
+```sh title="Store credentials once"
+xcrun notarytool store-credentials "kiln-notary" \
+  --apple-id "you@example.com" \
+  --team-id TEAMID \
+  --password "app-specific-password"
+```
+
+```sh title="Notarize locally"
+KILN_NOTARY_PROFILE=kiln-notary ./build.sh          # app: submit, staple app, re-sign DMG
+KILN_NOTARY_PROFILE=kiln-notary ./scripts/notarize.sh .build/Kiln-<version>.dmg
+```
+
+- `build.sh` calls `scripts/notarize.sh` only when `KILN_NOTARY_PROFILE` is set and the chosen identity is a Developer ID identity; it refuses to notarize with any other identity so misconfiguration fails loudly.
+- For a `.app`, `notarize.sh` submits a temporary ZIP, staples the `.app`, and re-signs the DMG afterwards. For a `.dmg`, it submits and staples the DMG directly.
+- The repository's release workflow does **not** configure notarization secrets today, so CI-produced artefacts are pre-release developer builds.
+
+## CI vs release
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `ci.yml` | Push to `main`, pull requests | Rust fmt/test/clippy, `./build.sh`, signature verify, the three Swift test programs, and uploads `Kiln.zip` as the `Kiln-app` artifact. |
+| `engine.yml` | Changes under `engine/**` | Suffix-free Rust check: fmt, `cargo build --locked --all-targets`, tests, clippy. |
+| `release.yml` | Tags matching `v*` | Build, verify, package, and create/update a prerelease with ZIP, DMG, and checksums. |
+
+<Callout type="warn" title="Before announcing a release">
+  A build that is not Developer ID signed and notarized will be blocked by Gatekeeper on other Macs. Say so plainly in the release notes and include the SHA-256 files, as the current workflow does.
+
+  Only the latest build from `main` is supported for security fixes.
+</Callout>
+
+<Cards>
+  <Card icon={<Package />} title="Building from source" description="What build.sh does step by step." href="/docs/developers/building" />
+  <Card icon={<CircleCheck />} title="Testing and CI" description="Every automated check and how to run it." href="/docs/developers/testing" />
+  <Card icon={<Tag />} title="Releases on GitHub" description="Published pre-release builds and assets." href="https://github.com/ranveersoni98/Kiln/releases" />
+</Cards>

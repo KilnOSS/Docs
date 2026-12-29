@@ -1,0 +1,63 @@
+---
+title: Security model
+description: Trust boundaries, verified controls, known residual risks, and how to report a vulnerability in Kiln.
+icon: ShieldCheck
+---
+
+import { FileKey2, Network, ShieldAlert } from 'lucide-react';
+
+Kiln runs with your user's privileges and can read files and drive virtual machines, so its security model is deliberately narrow: few moving parts, explicit actions, loopback-only networking, and validation at every boundary.
+
+## Trust boundaries
+
+| Boundary | How it is controlled |
+| --- | --- |
+| **UI → engine** | The app spawns the bundled `kiln-engine` with an argument array through `Process`. No host shell is involved. |
+| **Engine → Apple `container`** | Arguments are passed as an argv array to `/usr/local/bin/container`; no host shell. |
+| **Engine → Docker guest** | A single remote command is passed to `ssh`; every value is single-quoted with POSIX-safe splicing. Helper scripts are sent on stdin or as fixed text, never interpolated with user values. |
+| **Guest → host** | QEMU user-mode networking; SSH and container ports are forwarded only on `127.0.0.1`. |
+| **Local domains** | Proxy, HTTPS, and DNS listeners bind to `127.0.0.1` only. The resolver and CA are installed only on explicit user action with administrator approval. |
+| **Docker API socket** | A user-owned Unix socket inside `~/.kiln` (0700). No TCP listener. Access is opt-in and never started automatically. |
+| **State at rest** | `~/.kiln` is created `0700`; private keys, the Docker socket, forward ledger, kubeconfig, and CA keys use owner-only permissions. |
+
+## Verified controls
+
+- **No shell on the host.** Host-side commands use argv arrays. Docker remote arguments are quoted by `push_quoted`; the remote shell parses one command string, which the engine builds from validated values.
+- **Validation before invocation.** Identifiers reject empty strings and leading `-`; host paths must be absolute; ports, log line counts, stop timeouts, network names, container names, checkpoint/snapshot names, Compose project/service names, DNS labels, and machine names all have shape checks before reaching any runtime. Invalid input fails as `invalid` without contacting the provider.
+- **No forced destructive operations.** Resource removal never adds `--force`; in-use or running resources fail with `in-use` / `running`. Per-type `prune-resource` works on both runtimes, and `prune`, `prune-build-cache`, `trim`, and `clean-shares` are Docker-only; each prune entry requires its own destructive confirmation in the UI and never runs on refresh. Registry login reads the password from stdin only and never logs it; credentials stay in each runtime's own store.
+- **Loopback publishing.** Apple publishes to `127.0.0.1` only. Docker publishes inside the guest and QEMU/slirp exposes only loopback host forwards (validated host/guest ports, reserved SSH `55229` and Docker API `2375`/`2376`). Kubernetes forwards exclude the API tunnel and SSH ports.
+- **No x86 or Rosetta.** Builds pin `--platform linux/arm64`; the engine and machine provider refuse non-arm64 execution paths; k3s and Ubuntu images are arm64 and verified by SHA-256 (k3s hash pinned in the binary; Ubuntu machine image pinned to a dated serial and digest).
+- **Staged bind mounts.** Default Docker bind mounts are copied into a content-addressed read-only cache under `~/.kiln/shares`; source validation rejects the home directory, its parents, `~/.kiln`, non-existent paths, and symlinks that escape. Read-write sharing is opt-in for at most eight configured roots and refuses the same protected paths. Docker Compose refuses projects that are or contain the home directory, projects over 2 GiB, and remaining references to Mac-only host paths.
+- **Checkpoint and k3s setup are guarded.** Checkpoint setup refuses while any container is running and rolls back `daemon.json` on failure. k3s install refuses non-arm64, low disk, or active swap, and its systemd unit stays disabled until explicitly started.
+- **Secrets kept out of output.** The kubeconfig action reports only the path and server, never credentials. The menu bar extra never polls and never removes anything.
+- **Bounded execution.** Child output is drained with a 512 KiB cap and a 600-second timeout; streaming log lines are capped at 60 KiB each.
+
+## Known residual risks
+
+The repository's security review (`docs/SECURITY.md`) documents risks that remain or are only partly mitigated. Treat distributed builds accordingly:
+
+- **Signing and notarization.** `build.sh` supports Developer ID signing with hardened runtime and optional notarization via `KILN_NOTARY_PROFILE`. Without those credentials, builds are ad hoc or locally signed, not notarized, and Gatekeeper will not trust them on another Mac. Published release artefacts are developer pre-releases. There is no automatic update channel; update checks only open the GitHub releases page.
+- **Image and QEMU trust.** The Docker guest downloads Ubuntu's `noble/current` image and verifies its checksum from the same origin, so this protects against corruption rather than a compromised mirror. QEMU is trusted from Homebrew at `/opt/homebrew/bin`. The Linux machines provider pins a dated Ubuntu image and digest.
+- **Slirp guest-to-host reachability.** QEMU user-mode networking gives the Docker guest a route to host loopback services through the slirp gateway. A malicious container or Compose file that reaches root in the guest can reach host loopback services. Run only trusted workloads in the Docker VM.
+- **Compose content runs with root in the guest.** The Docker Engine in the VM is root-equivalent inside the guest, and Compose files can request privileged or host-path behaviour. Compose projects should be treated as code you trust.
+- **SSH trust on first use.** The Docker VM uses `StrictHostKeyChecking=accept-new` against a `known_hosts` file under `~/.kiln`; the generated key is passphrase-less and readable only by the user. This protects against casual tampering on the loopback path, not a compromised local account.
+- **Inherited environment.** The engine inherits its environment, and PATH-resolved host tools (`ssh`, `docker`) are trusted. Local Domains CA trust makes the local CA powerful: anything holding the private key can sign certificates trusted by your login keychain.
+- **Logs and inspect output.** Container logs and `inspect` can reveal secrets from your workloads; Kiln does not redact them. Do not share them publicly without review.
+
+<Callout type="warn" title="Report vulnerabilities privately">
+  Do not open a public issue, pull request, or discussion for a suspected vulnerability. Use GitHub's **Security → Report a vulnerability** flow on the [Kiln repository](https://github.com/ranveersoni98/Kiln/security/advisories/new) and redact keys, tokens, and personal data.
+
+  Only the latest build from `main` is supported.
+</Callout>
+
+## Scope
+
+In scope: the engine, the SwiftUI app, VM provisioning and SSH handling, port binding and network exposure, and packaging/signing scripts.
+
+Out of scope: vulnerabilities in Apple Container, Docker Engine, QEMU, or Ubuntu base images (report upstream), and issues requiring an already-compromised host or a local attacker with your privileges.
+
+<Cards>
+  <Card icon={<FileKey2 />} title="State files" description="Paths and permissions for keys, sockets, and configuration." href="/docs/reference/state-files" />
+  <Card icon={<ShieldAlert />} title="Security policy" description="The repository's reporting policy and supported versions." href="https://github.com/ranveersoni98/Kiln/blob/main/SECURITY.md" />
+  <Card icon={<Network />} title="Docker provider" description="How quoting, shares, forwards, and k3s are implemented." href="/docs/developers/docker-provider" />
+</Cards>

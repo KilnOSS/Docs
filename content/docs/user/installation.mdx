@@ -1,0 +1,98 @@
+---
+title: Installation and first run
+description: What you need before installing Kiln, how to install a pre-release build or compile from source, and what to do the first time you open it.
+icon: Download
+---
+
+import { BookOpen, Container, Hammer, Rocket } from 'lucide-react';
+
+Kiln runs on Apple Silicon Macs only. You can download a pre-release build from GitHub or compile the app yourself. The default Apple Container runtime doesn't need a VM; the optional Kiln Docker VM does.
+
+## What you'll need
+
+| | Requirement |
+| --- | --- |
+| **Mac** | Apple Silicon (arm64). Kiln doesn't run on Intel Macs or emulate x86. |
+| **macOS** | macOS 14 or later for the app, plus a macOS version supported by your installed Apple runtime. |
+| **Default runtime** | [Apple Container](https://github.com/apple/container) installed at `/usr/local/bin/container`. |
+| **Docker VM (optional)** | [QEMU](https://www.qemu.org/) from Homebrew: `qemu-system-aarch64` and `qemu-img` in `/opt/homebrew/bin/`. |
+| **Building from source** | Xcode Command Line Tools and Rust with Cargo. |
+
+<Callout type="warn" title="Apple Silicon only">
+  Kiln builds and runs only for Apple Silicon. There is no x86 emulation, no Rosetta container support, and no multi-architecture image build target.
+</Callout>
+
+## Install a pre-release build
+
+Kiln publishes pre-release developer builds on the [GitHub releases page](https://github.com/ranveersoni98/Kiln/releases). Tagged releases (`v*`) attach a ZIP, a DMG, and a `.sha256` checksum file.
+
+<Steps>
+<Step>
+
+### Download the latest release
+
+Open [github.com/ranveersoni98/Kiln/releases](https://github.com/ranveersoni98/Kiln/releases) and pick the latest `v*` release. Its notes explain the signing status for that build.
+
+</Step>
+<Step>
+
+### Check the checksum
+
+Print the archive's SHA-256 and compare it with the `.sha256` asset from the same release before you move it to Applications:
+
+```sh title="Terminal"
+shasum -a 256 Kiln.zip
+```
+
+</Step>
+<Step>
+
+### Move Kiln to Applications and open it
+
+Unzip `Kiln.zip` (or mount the DMG), drag `Kiln.app` into Applications, and open it.
+
+The builds aren't notarized, so macOS may block the first launch. After checking the checksum, approve the app in **System Settings → Privacy & Security → Open Anyway**.
+
+</Step>
+<Step>
+
+### Start a runtime
+
+On first launch, the sidebar starts on Containers with **Apple Container** selected. If the runtime card at the bottom left says it isn't running, open the **Runtime Actions** menu (`⋯`) and choose **Start Runtime**.
+
+If you want Docker features, switch the runtime picker to **Kiln Docker VM** and choose **Start Runtime**. The first boot downloads and sets up the Ubuntu VM, which takes several minutes. See [Kiln Docker VM](/docs/user/docker-vm) before you start it.
+
+</Step>
+</Steps>
+
+<Callout type="info" title="Updates are always manual">
+  Kiln checks GitHub releases only when you ask: choose **Kiln → Check for Updates…** (`⇧⌘U`). It never downloads or installs an update by itself. See [Troubleshooting](/docs/user/troubleshooting).
+</Callout>
+
+## Build from source
+
+Use this path if you want to run unreleased changes or contribute. The script builds the release Rust engine, compiles the Swift app, bundles the helper, signs both, and verifies the signature.
+
+```sh title="Terminal"
+git clone https://github.com/ranveersoni98/Kiln.git
+cd Kiln
+./build.sh
+open .build/Kiln.app
+```
+
+`build.sh` writes `.build/Kiln.app` and `.build/kiln-engine`. It signs with your Developer ID Application identity if the keychain has one; otherwise it uses an ad hoc signature.
+
+Local builds aren't notarized unless you set `KILN_NOTARY_PROFILE` and run the notarization script. See [Building from source](/docs/developers/building).
+
+<Callout type="info" title="Before opening a pull request">
+  Run the same checks as CI from the `engine/` folder: `cargo fmt --check`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings`. Then run `./build.sh` again. See [Testing and CI](/docs/developers/testing).
+</Callout>
+
+## Next steps
+
+<Cards>
+  <Card icon={<BookOpen />} title="Take the interface tour" description="Learn the sidebar, toolbar, shortcuts, and command palette." href="/docs/user/interface-tour" />
+  <Card icon={<Rocket />} title="Run your first container" description="Create a container, publish a port, read logs, and open a shell." href="/docs/user/containers" />
+  <Card icon={<Container />} title="Compare providers" description="Decide between Apple Container and the Kiln Docker VM." href="/docs/user/providers" />
+  <Card icon={<Hammer />} title="Set up the Docker VM" description="Install QEMU and let Kiln provision Ubuntu, Docker Engine, and Compose." href="/docs/user/docker-vm" />
+</Cards>

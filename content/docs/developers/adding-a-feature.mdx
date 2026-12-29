@@ -1,0 +1,89 @@
+---
+title: Adding a feature
+description: A practical checklist for extending Kiln from the Rust engine through Swift models and views to tests and documentation.
+icon: Puzzle
+---
+
+import { FlaskConical, GitPullRequest, Layers } from 'lucide-react';
+
+Kiln's design constraints (see [CONTRIBUTING.md](https://github.com/ranveersoni98/Kiln/blob/main/CONTRIBUTING.md)) make feature work predictable: the engine validates and normalizes, the app renders and dispatches, and the boundary between them stays small and explicit. Follow the steps below in order.
+
+<Steps>
+<Step>
+
+### 1. Decide which provider owns the behaviour
+
+Is this an Apple Container capability, a Docker VM capability, or a machine feature? If only one provider supports it, the action must return a clear `unsupported` error on the other — never silently do nothing or fall back.
+
+Provider-specific parsing stays in Rust.
+
+</Step>
+<Step>
+
+### 2. Add validation and action dispatch in the engine
+
+- Put argument shape and safety validation in `engine/src/main.rs` (or the relevant provider module) before any command is constructed. Identifiers use `target()` (non-empty, no leading `-`); host paths use `host_path()` (absolute); ports, counts, and timeouts are parsed and range-checked.
+- Prefer passing argv arrays. Where a guest shell is unavoidable, quote with the existing helpers rather than interpolating values.
+- Return `{"output": …}` or `{"items": […]}`; lists cap rows with `MAX_ITEMS` (or the Kubernetes 500 cap) and attach the truncation note. Errors are `{"error", "code"}` with a code that matches the classifier in `providers::error_code` / `machine::error_code`.
+- Keep output bounded: use the existing bounded command runner, or the streaming/PTY frame protocols for live or interactive actions.
+
+</Step>
+<Step>
+
+### 3. Project rows into the shared shape
+
+If the feature adds a list, map runtime output to the common row fields (`key`, `name`, `source`, `state`, `detail`, and any feature extras) in the engine. Add a pure unit test for the mapping with representative provider fixtures.
+
+</Step>
+<Step>
+
+### 4. Add a Swift model for presentation logic
+
+Keep anything testable out of views. For example, settings parsing lives in `DockerVMSettings`, batch rules in `ContainerBatch`, Kubernetes state projection in `Models/K8s.swift`. Add cases to `app/Tests/FeatureModelTests.swift`.
+
+</Step>
+<Step>
+
+### 5. Wire it into Workspace and the views
+
+- Add the dispatch call and inventory invalidation in `Workspace`.
+- Hide the control when the provider does not support it rather than letting it fail; still keep the engine-side guard for direct CLI callers.
+- Match existing SwiftUI patterns for sheets, row menus, toolbar buttons, and accessibility labels. Add a keyboard shortcut only if it is genuinely global, and register it in the command registry if it belongs in the `⌘K` palette.
+- Confirm destructive actions require an explicit confirmation and never use forced removal.
+
+</Step>
+<Step>
+
+### 6. Test at the right level
+
+| Layer | Where | What to add |
+| --- | --- | --- |
+| Engine argument/flag construction | `cargo test --locked` in `engine/` | Validation rejects bad input; argv is exactly as expected; classifier maps new error phrases. |
+| Engine parsing | engine tests | Row projection, stats, or helper parsing with sample runtime output. |
+| Swift models | `app/Tests/` | State transitions, formatting, batch rules, persistence. |
+| Runtime E2E (optional) | `scripts/runtime-e2e.sh` | Only disposable, uniquely named fixtures; clean up only what you created. |
+| Manual | Built app | Layout, keyboard navigation, accessibility labels. |
+
+</Step>
+<Step>
+
+### 7. Update documentation
+
+Update `README.md` and the relevant notes when behaviour changes. On this site, update the [User Guide](/docs/user), [Reference](/docs/reference), and this guide as needed.
+
+</Step>
+</Steps>
+
+<Callout type="warn" title="Do not break these invariants">
+  - Apple Container remains the default; no automatic fallback to Docker.
+  - No always-on daemon, no background polling, no update check without user action.
+  - Loopback-only publishing; no `--force` removal.
+  - No Go, Electron, or browser-server component; SwiftUI + AppKit and Rust only.
+  - Measure before claiming a performance win and record the methodology and numbers in the PR.
+</Callout>
+
+<Cards>
+  <Card icon={<Layers />} title="Architecture" description="Where each responsibility lives." href="/docs/developers/architecture" />
+  <Card icon={<FlaskConical />} title="Testing and CI" description="Commands CI runs and how to run Swift tests." href="/docs/developers/testing" />
+  <Card icon={<GitPullRequest />} title="Contributing guide" description="Commit style, PR template, and fixture etiquette." href="https://github.com/ranveersoni98/Kiln/blob/main/CONTRIBUTING.md" />
+</Cards>

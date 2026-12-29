@@ -1,0 +1,101 @@
+---
+title: Linux machines
+description: Create, start, clone, snapshot, export, and pass devices to standalone Ubuntu ARM64 virtual machines.
+icon: Server
+---
+
+import { History, MonitorSmartphone, Server } from 'lucide-react';
+
+Linux machines are persistent Ubuntu 24.04 ARM64 virtual machines running on QEMU with Hypervisor.framework. They aren't containers and don't belong to Apple Container or the Docker VM. You manage them on the **Machines** page (`⌘5`), regardless of which runtime is selected in the sidebar.
+
+Each machine gets its own SSH key pair, a stable loopback SSH port, and its own disk.
+
+## What you'll need
+
+- QEMU from Homebrew, installed in the same place as for the Docker VM: `qemu-system-aarch64` and `qemu-img` in `/opt/homebrew/bin/`.
+- Network access the first time you create a machine. Kiln downloads a pinned Ubuntu 24.04 ARM64 cloud image once, verifies it by SHA-256, and caches it under `~/.kiln/images`.
+
+## Create a machine
+
+Click **+** on the Machines page. Enter a name and the CPU and memory you want. The engine equivalent is:
+
+```sh title="Machine create"
+kiln-engine machine create <name> [cpus] [memoryMiB]
+```
+
+Defaults and limits:
+
+- Base image: **Ubuntu 24.04 LTS ARM64**.
+- Defaults: **2 CPUs, 2048 MiB RAM, 32 GiB disk**.
+- Kiln checks CPU and memory requests against your Mac before saving.
+- SSH ports are assigned automatically from **55230–55329** on `127.0.0.1`.
+- Machine state lives in `~/.kiln/machines/<name>/`; shared base images live in `~/.kiln/images`.
+
+Choose **Start** from the row menu to boot it. On first boot, the guest grows its disk to the configured size, generates SSH host keys, and sets up the default user. The first boot takes a little longer while that setup finishes.
+
+## Row actions
+
+Open a machine's `⋯` menu (or right-click the row):
+
+| Action | Notes |
+| --- | --- |
+| **Start / Stop** | Stop waits for a graceful shutdown before escalating. The engine's `stop --force` skips the graceful request and escalates sooner. |
+| **Clone…** | Machine must be stopped. Creates an independent machine with a new SSH key and port. |
+| **Export…** | Machine must be stopped. Writes a portable `.kiln-machine` folder with the base image reference, guest disk, and configuration. |
+| **Snapshots…** | Machine must be stopped. Creates, restores, or deletes offline disk snapshots. |
+| **Resources…** | Machine must be stopped. Change CPUs and memory; Kiln checks them against your Mac and applies them on the next start. |
+| **Devices…** | Machine must be stopped. Configure USB or serial passthrough for the next start. |
+| **SSH Config** | Copies a ready-to-use SSH config block for the machine. Available once the machine can be reached over SSH. |
+| **Logs** | Shows the end of the machine's serial log. Doesn't boot the machine. |
+| **Delete…** | Asks for confirmation and removes the machine and its disk. The engine's `machine delete --force` force-stops a running machine before removing it. |
+
+Use **Import** in the toolbar to import a `.kiln-machine` package exported from another Mac. Kiln asks for a new machine name and creates a fresh machine.
+
+<Callout type="warn" title="Stop before changing a machine">
+  Clone, export, snapshots, resource changes, and device changes require the machine to be stopped. Kiln rejects them while a machine is running instead of changing disk state under a live guest.
+</Callout>
+
+## Clones, imports, and identity
+
+- A clone gets a **new SSH key** and a **new port**. On first boot the guest refreshes its `machine-id` and SSH host keys, so the clone doesn't duplicate the original's identity.
+- An exported `.kiln-machine` package contains the base image reference, guest disk, and configuration, but **not** Kiln's host-side SSH private key. Guest files, including the guest's authorized key, are in the package.
+- On import, Kiln creates a new machine with a new host SSH key and port. The first boot refreshes the guest identity. The original machine isn't modified.
+- Clones and exports don't include internal snapshots.
+
+## Snapshots
+
+Snapshots are offline qcow2 snapshots of a machine's disk:
+
+- Create a named snapshot while the machine is stopped.
+- Restore a snapshot while stopped. Restoring **discards** all disk changes made since that snapshot.
+- Delete snapshots you no longer need.
+- Snapshots capture **disk state only**, not RAM or attached devices.
+
+## Devices and passthrough
+
+While a machine is stopped, open **Devices…** to configure:
+
+- **USB passthrough:** enter a host device's `vendor:product` ID, such as `046d:c52b`. The sheet lists USB candidates when macOS reports them; the device list can be empty on some Macs.
+- **Serial passthrough:** enter a host call-out device path, such as `/dev/cu.usbserial-0001`.
+
+Changes apply on the **next start**. macOS may need Full Disk Access or device permissions for the chosen device, and a device already in use by another process can't be attached. Clear a field to remove that passthrough setting.
+
+## SSH and logs
+
+- **SSH Config** copies a config entry with the machine's host key settings and loopback port. Add it to `~/.ssh/config` and connect with the machine name.
+- **Logs** shows the last lines of the serial boot log. The engine's `logs <name> [lines]` returns the last N lines (default 200, clamped to 1–5000) and never boots the machine.
+- Listing machines, reading the catalog, copying SSH config, and viewing logs never start a machine. Only **Start** boots one.
+
+## Try it
+
+1. Press `⌘5` to open Machines and click **+**.
+2. Give the machine a name and keep the defaults, then click **Create**.
+3. Choose **Start** from its row menu and wait for the state to become running.
+4. Open the row menu again and choose **SSH Config**, paste it into `~/.ssh/config`, then run `ssh <machine-name>`.
+5. When you're done, choose **Stop**.
+
+<Cards>
+  <Card icon={<History />} title="Machine engine reference" description="Every machine action, argument, and error code." href="/docs/reference/machine-actions" />
+  <Card icon={<Server />} title="Machines provider internals" description="QEMU invocation, disk layout, cloning identity, and snapshots." href="/docs/developers/machines-provider" />
+  <Card icon={<MonitorSmartphone />} title="State files" description="What lives under ~/.kiln/machines and ~/.kiln/images." href="/docs/reference/state-files" />
+</Cards>

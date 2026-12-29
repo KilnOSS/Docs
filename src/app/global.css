@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/ruby.css';
 @import 'fumadocs-ui/css/preset.css';
 
 html {
@@ -9,4 +9,82 @@ html {
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Landing page atmosphere — layered on top of the selected ruby theme. */
+.kiln-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-fd-foreground) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-fd-foreground) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 35%, transparent 78%);
+}
+
+.kiln-glow {
+  background:
+    radial-gradient(42rem 24rem at 15% 0%, color-mix(in oklab, var(--color-fd-primary) 20%, transparent), transparent 70%),
+    radial-gradient(36rem 22rem at 88% 12%, color-mix(in oklab, var(--color-fd-primary) 12%, transparent), transparent 72%);
+}
+
+.kiln-hero-title {
+  background: linear-gradient(
+    100deg,
+    var(--color-fd-foreground) 15%,
+    var(--color-fd-primary) 75%,
+    color-mix(in oklab, var(--color-fd-primary) 70%, var(--color-fd-foreground)) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.kiln-terminal {
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in oklab, var(--color-fd-primary) 10%, transparent), transparent 55%),
+    color-mix(in oklab, var(--color-fd-card) 88%, var(--color-fd-background));
+}
+
+@keyframes kiln-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.kiln-float {
+  animation: kiln-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiln-float {
+    animation: none;
+  }
+}
+
+/* Mermaid diagrams: rendered client-side, themed with the ruby palette. */
+.kiln-mermaid {
+  background:
+    radial-gradient(120% 120% at 0% 0%, color-mix(in oklab, var(--color-fd-primary) 6%, transparent), transparent 55%),
+    color-mix(in oklab, var(--color-fd-card) 45%, transparent);
+}
+
+.kiln-mermaid-scroll svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.kiln-mermaid .edgeLabel,
+.kiln-mermaid .edgeLabel p {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.kiln-mermaid .cluster-label .nodeLabel,
+.kiln-mermaid .cluster-label span {
+  font-weight: 600;
 }

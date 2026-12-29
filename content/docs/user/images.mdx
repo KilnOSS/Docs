@@ -1,0 +1,99 @@
+---
+title: Images
+description: Pull, run, build, tag, push, save, load, and import images on Apple Container and the Docker VM.
+icon: Package
+---
+
+import { Archive, Box, Hammer } from 'lucide-react';
+
+The **Images** page (`⌘2`) lists the images stored in the selected runtime. A fresh runtime may show an empty list until you pull or build something. From this page you can pull an image by reference, run a container from an image row, tag or push it, save an image archive, or load an OCI archive from disk.
+
+## Pull an image
+
+<Steps>
+<Step>
+
+### Open the pull form
+
+Go to **Images** (`⌘2`) and click **+** in the toolbar. The **New container** sheet opens with the Image field focused.
+
+</Step>
+<Step>
+
+### Enter a reference and pull
+
+Type an image reference such as `alpine:3.22`, `nginx:alpine`, or `ghcr.io/owner/app:tag`, then click **Pull image**. Kiln downloads the image and closes the sheet. Press `⌘R` if the list doesn't update on its own.
+
+If you want to pull and run in one go, fill in a name and any options and click **Run** instead. If the image isn't present yet, pull it first with **Pull image**.
+
+</Step>
+</Steps>
+
+To run a container from an image you already have, click **Run** in its row menu (or double-click the row). The **New container** sheet opens with the image prefilled; see [Containers](/docs/user/containers#create-a-container) for the launch options.
+
+## Tag, push, save, and remove images
+
+From the row menu on the Images page you can also:
+
+- **Tag Image…** create another reference for the same image. No image data is copied. New references are validated before they reach the runtime.
+- **Push Image…** upload the image to its registry. Enter a reference that includes the registry, repository, and tag, such as `registry.example.com/my-app:latest`.
+- **Save Image…** write an OCI image archive to an absolute path on your Mac.
+- **Inspect** view the runtime's raw image data.
+- **Copy ID** copy the image identifier.
+- **Remove…** delete the image after confirmation. This fails if a container still uses it.
+
+### Registry login and logout
+
+Tagging and pushing work on both runtimes. If the registry needs credentials, sign in first:
+
+1. Open **Kiln → Registry Login…** from the menu bar, or press `⌘K` and search for `Registry Login`.
+2. Enter the registry host (for example `ghcr.io`), your username, and your password or access token.
+3. Click **Log In**.
+
+The password is sent to the engine on standard input, not on the command line, and is stored only by the selected runtime. Kiln itself doesn't save it. To remove stored credentials for a registry, use **Registry Logout…** from the same menu or palette. Running containers aren't affected by a logout.
+
+## Build an image
+
+There's no build button in the app. Use the engine's `build` action from a checkout:
+
+```sh title="Terminal"
+kiln-engine <apple|docker> build my-app:dev ./app
+kiln-engine <apple|docker> build my-app:dev ./app ./docker/Dockerfile.prod
+```
+
+- Builds are pinned to **`linux/arm64`**. There's no cross-build or multi-architecture target.
+- Build contexts are limited to **2 GiB**.
+- On Apple Container, the Apple builder reads the context directory directly from your Mac.
+- On the Docker VM, Kiln streams the build context to the guest as a tar archive over SSH, so the guest never needs your Mac paths.
+
+## Archives and imports
+
+| Task | Where | Notes |
+| --- | --- | --- |
+| **Save Image…** | Images row menu | Both runtimes. Writes an OCI image archive to an absolute host path. On Docker, the archive streams out of the guest over SSH. |
+| **Load Image** | Images toolbar | Both runtimes. Reads an OCI archive from the host. |
+| **Export Filesystem…** | Containers row menu | Both runtimes. Writes a container's rootfs tar. |
+| **Import FS** | Containers toolbar | Docker VM only. Imports a rootfs tar as a new image. |
+| **Export / Import Volume** | Volumes row menu | Docker VM only. Tar archives of volume contents. |
+
+<Callout type="warn" title="A rootfs import doesn't restore configuration">
+  An image created with **Import FS** contains only the filesystem you exported. Ports, environment variables, mounts, and the original entrypoint aren't preserved. To move a full image, use **Save Image…** and **Load Image** instead.
+</Callout>
+
+## Where images live
+
+- **Apple Container** keeps images in Apple's runtime, outside `~/.kiln`.
+- **The Docker VM** keeps images inside the Ubuntu guest disk, a sparse file under `~/.kiln`. They persist across VM restarts.
+
+## Try it
+
+1. Press `⌘2` to open Images.
+2. Click **+**, enter `alpine:3.22`, and click **Pull image**.
+3. Press `⌘R`; `alpine:3.22` should appear in the list.
+4. Open its `⋯` menu and choose **Run** to start a container from it.
+
+<Cards>
+  <Card icon={<Hammer />} title="Docker provider internals" description="How builds, save/load, and archive streaming cross the SSH boundary." href="/docs/developers/docker-provider" />
+  <Card icon={<Box />} title="Run a container" description="Presets, ports, volumes, and shared folders for new containers." href="/docs/user/containers" />
+  <Card icon={<Archive />} title="Reclaim space" description="Prune unused images and build cache from the Storage Usage sheet." href="/docs/user/storage#reclaiming-space" />
+</Cards>

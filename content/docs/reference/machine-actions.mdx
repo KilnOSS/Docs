@@ -1,0 +1,296 @@
+---
+title: Linux machine actions
+description: Every kiln-engine machine action — arguments, defaults, validation, side effects, reply shapes, and machine-specific error codes.
+icon: Settings2
+---
+
+import { CircleAlert, FolderTree, Server } from 'lucide-react';
+
+The `machine` namespace manages standalone Linux (Ubuntu 24.04 ARM64) QEMU guests. It is dispatched separately from the Apple and Docker runtimes:
+
+```sh
+kiln-engine machine <action> [arguments...]
+```
+
+Every one-shot action prints one JSON object and exits `0`, or prints `{"error": "...", "code": "..."}` and exits `1`. Machine arguments are validated more strictly than the generic `target()` rule — most names must be DNS labels.
+
+## Conventions
+
+| Rule | Applies to | Requirement |
+| --- | --- | --- |
+| Machine name | Every action taking `<name>` | Lowercase letters, digits, and `-`; 1–63 characters; starts and ends with a letter or digit. No dots, underscores, slashes, or uppercase. |
+| Snapshot name | `snapshot-*` | 1–64 characters; first character alphanumeric; remaining characters letters, digits, `.`, `_`, or `-`. |
+| CPUs | `create`, `set-resources` | `1` up to the Mac's physical CPU count (`hw.physicalcpu`, falling back to `hw.ncpu`). Default `2`. |
+| Memory | `create`, `set-resources` | Whole MiB, at least `1024`, at most half the host's memory. Default `2048`. |
+| Host architecture | Actions that boot, build, export, import, snapshot, clone, or change resources/devices | Refuses a non-ARM64 engine and an engine running under Rosetta. `list`, `catalog`, `ssh-config`, `logs`, `devices`, `stop`, and `delete` do not run the architecture check. |
+| QEMU | Boot and disk operations | `/opt/homebrew/bin/qemu-system-aarch64`, `/opt/homebrew/bin/qemu-img`, and `/opt/homebrew/share/qemu/edk2-aarch64-code.fd`. |
+
+All mutations hold the shared `~/.kiln/machines/.lock` for the duration of the operation. Read-only actions never create `~/.kiln/machines`, and only `start` boots a machine.
+
+## Quick index
+
+| Action | Arguments | Stopped required | Boots anything |
+| --- | --- | --- | --- |
+| [`list`](#list) | none | no | no |
+| [`catalog`](#catalog) | none | no | no |
+| [`create`](#create) | `<name> [cpus] [memoryMiB]` | — | no |
+| [`clone`](#clone) | `<source> <new>` | source | no |
+| [`export`](#export) | `<name> <dest>` | yes | no |
+| [`import`](#import) | `<package> <name>` | — | no |
+| [`snapshots`](#snapshots) | `<name>` | yes | no |
+| [`snapshot-create`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
+| [`snapshot-restore`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
+| [`snapshot-delete`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
+| [`devices`](#devices) | none | — | no |
+| [`set-passthrough`](#set-passthrough) | `<name> <usb\|""> <serial\|"">` | yes | no |
+| [`set-resources`](#set-resources) | `<name> <cpus> <memoryMiB>` | yes | no |
+| [`start`](#start) | `<name>` | — | **yes** |
+| [`stop`](#stop) | `<name> [--force]` | — | no |
+| [`delete`](#delete) | `<name> [--force]` | — | no |
+| [`ssh-config`](#ssh-config) | `<name>` | no | no |
+| [`logs`](#logs) | `<name> [lines]` | no | no |
+
+## Discovery
+
+### `list`
+
+Returns `{"items": [...]}` with one row per machine directory under `~/.kiln/machines`, sorted by key. Hidden entries and non-directories are skipped. If the machines root does not exist the reply is `{"items": []}` and nothing is created.
+
+Each valid row has `key`/`name`, `source` (`Ubuntu 24.04`), `state`, `detail` (`ubuntu@127.0.0.1:<port>`), and a `machine` object:
+
+| Field | Value |
+| --- | --- |
+| `state` | `running` (QEMU PID alive and QMP answers), `unreachable` (PID alive, QMP does not answer), or `stopped` (no live PID; stale PID files are reported as stopped). |
+| `machine.backend`, `arch` | `qemu`, `arm64`. |
+| `machine.cpus`, `memoryMiB`, `diskVirtualGiB` | Configured resources. `diskUsedGiB` is `null`. |
+| `machine.sshUser`, `sshHost`, `sshPort` | `ubuntu`, `127.0.0.1`, allocated port. |
+| `machine.sshAvailable`, `shellAvailable` | `sshAvailable` is true only while `running`; `shellAvailable` is always true. |
+| `machine.isolated`, `homeMount` | `true`, `none` (the Mac home is never mounted into machines). |
+| `machine.createdAt`, `configPath` | Creation timestamp and `machine.json` path. |
+| `machine.usbPassthrough`, `serialPassthrough` | Configured values or `null`. |
+
+A directory whose `machine.json` cannot be read or does not match its directory name produces a placeholder row with `source: "Unknown"`, `state: "unreachable"`, and `detail: "The machine configuration is invalid"`.
+
+### `catalog`
+
+Returns `{"items": [...]}` describing the single pinned image.
+
+The row has `key` (`ubuntu:24.04`), `name` (`Ubuntu`), `source` (`24.04 LTS`), `state` (`tier-1`), `detail` (`arm64 · ~577 MB download`), and a `machine` object with `distro: "ubuntu"`, `version: "24.04"`, `arch: "arm64"`, `tier: 1`, `backends: ["qemu"]`, `downloadMiB: 577`, `default: true`.
+
+The image itself is pinned in the binary:
+
+```text
+https://cloud-images.ubuntu.com/noble/20261215/noble-server-cloudimg-arm64.img
+SHA-256 988fa609ca9078ab9374d7574adb0c86ff108340a1afd24e1131018dcf9fb6c5
+```
+
+The download is cached as `~/.kiln/images/<sha256>-ubuntu-24.04-arm64.img` and re-verified against the digest before use.
+
+## Creation, copying, and packages
+
+### `create`
+
+```sh
+kiln-engine machine create <name> [cpus] [memoryMiB]
+```
+
+Downloads and verifies the base image if it is not cached, allocates the first bindable loopback SSH port in `55230–55329` (free of other machines), generates an ed25519 key pair, builds the cloud-init seed, and creates the disk overlay.
+
+The reply carries one `items` row and an `output` note such as `Created dev (Ubuntu 24.04) on SSH port 55230. It is stopped.` The machine starts out stopped. On any failure the partial machine directory is removed.
+
+### `clone`
+
+```sh
+kiln-engine machine clone <source> <new>
+```
+
+Requires the source to be `stopped` and the new name to be unused and different.
+
+Copies the machine's disk and settings, generates a **new host SSH key pair**, allocates a **new SSH port**, and enables a first-boot identity refresh in the cloud-init seed so the guest regenerates its `machine-id` and SSH host keys.
+
+The clone is stopped after creation.
+
+### `export`
+
+```sh
+kiln-engine machine export <name> <dest>
+```
+
+Requires a stopped machine. `<dest>` must not exist, and its parent directory must exist.
+
+Before copying, the cached base image is re-verified against `machine.json`'s pinned digest, and the disk must still be backed by that image with the configured virtual size.
+
+The destination directory is created `0700` and becomes a self-contained `.kiln-machine` package:
+
+| Entry | Mode | Notes |
+| --- | --- | --- |
+| `base.qcow2` | `0600` | Copy of the verified pinned image, re-checked after copying. |
+| `disk.qcow2` | `0600` | Rebased overlay whose backing file is `base.qcow2` (relative). |
+| `machine.json` | `0600` | Same schema as the source machine. |
+
+The host SSH private key is **not** included, and snapshots are not preserved. The guest filesystem — including `/home/ubuntu/.ssh/authorized_keys` inside the disk — is included. On any failure the partial package is removed.
+
+### `import`
+
+```sh
+kiln-engine machine import <package> <name>
+```
+
+Validates the package and the new machine name, allocates a fresh SSH port, generates a **new host SSH identity**, copies the packaged disk, and sets the first-boot identity refresh. The package is left untouched.
+
+The imported machine is stopped; the reply includes one `items` row and an `output` note explaining the new SSH identity and first-boot refresh.
+
+## Snapshots
+
+Snapshots use `qemu-img snapshot` on the offline `disk.qcow2`.
+
+All four actions require the machine to be `stopped`, the disk to be a regular qcow2 overlay backed by the verified pinned image with the configured virtual size, and the same machine root lock.
+
+### `snapshots`
+
+```sh
+kiln-engine machine snapshots <name>
+```
+
+Returns `{"items": [...], "output": "N disk snapshot(s) for <name>."}`. Each item has `key`/`name` set to the snapshot name, `source: "Disk snapshot"`, `state: "stopped"`, and `detail: "Offline qcow2 snapshot"`.
+
+### `snapshot-create`, `snapshot-restore`, `snapshot-delete`
+
+```sh
+kiln-engine machine snapshot-create  <name> <snapshot>
+kiln-engine machine snapshot-restore <name> <snapshot>
+kiln-engine machine snapshot-delete  <name> <snapshot>
+```
+
+| Operation | Requirement | Effect |
+| --- | --- | --- |
+| `snapshot-create` | Refuses an existing snapshot name. | Creates an internal qcow2 snapshot (`qemu-img snapshot -c`). Reply `{"output": "Created disk snapshot <snapshot> for <name>."}` |
+| `snapshot-restore` | Requires the snapshot to exist. | Reverts the disk to the snapshot (`-a`), **discarding every disk change made after it**. Reply `{"output": "Restored <name> to disk snapshot <snapshot>."}` |
+| `snapshot-delete` | Requires the snapshot to exist. | Deletes the snapshot (`-d`). Reply `{"output": "Deleted disk snapshot <snapshot> for <name>."}` |
+
+Snapshots capture disk state only — not memory, CPU registers, or device state.
+
+## Devices and resources
+
+### `devices`
+
+Returns `{"serialDevices": [...], "usbDevices": [], "output": "Available host devices"}`. `serialDevices` lists `/dev/cu.*` paths that are character devices or symlinks to one; `usbDevices` is always empty, so USB IDs are supplied directly to `set-passthrough`.
+
+### `set-passthrough`
+
+```sh
+kiln-engine machine set-passthrough <name> <usb vendor:product | ""> <serial /dev/cu.* | "">
+```
+
+Requires a stopped machine and exactly three arguments. Pass an empty string for either value to clear it. Both settings are stored in `machine.json` and applied on the next `start`.
+
+- **USB** — exactly `xxxx:xxxx` with four hex digits on each side of `:`, normalized to lowercase.
+- **Serial** — must start with `/dev/cu.`, contain no whitespace and no `..`, and resolve (without following symlinks) to an existing character device or symlink.
+
+Reply: `{"items": [row], "output": "Device passthrough settings updated. They apply on the next start."}`
+
+### `set-resources`
+
+```sh
+kiln-engine machine set-resources <name> <cpus> <memoryMiB>
+```
+
+Requires a stopped machine. Applies the same host CPU and memory limits as `create`, stores them in `machine.json`, and applies them on the next start.
+
+Reply: `{"items": [row], "output": "Updated <name> to <cpus> CPU(s) and <memoryMiB> MiB. Changes apply on the next start."}`
+
+## Lifecycle
+
+### `start`
+
+```sh
+kiln-engine machine start <name>
+```
+
+Only action that boots a VM. Refuses an already-running machine (`<name> is already running`) or one whose PID is alive without a reachable QMP socket (`<name> is running but not answering QMP. Stop it first.`).
+
+Before launching QEMU it verifies the cached base image's SHA-256, the disk backing reference, and that the SSH port is bindable; stale runtime files are cleaned up.
+
+It rotates `serial.log` to `serial.log.1`, spawns QEMU detached, and waits up to 30 seconds for QMP. On success: `{"output": "<name> is running. SSH may take a minute to become available."}`
+
+### `stop`
+
+```sh
+kiln-engine machine stop <name> [--force]
+```
+
+If no live QEMU process exists, stale runtime files are cleaned and the reply is `<name> is stopped.`
+
+Otherwise the action sends `system_powerdown` through QMP (or `quit` immediately with `--force`) and waits up to 30 seconds (10 with `--force`) for exit. It then escalates to `SIGTERM` (5 seconds) and `SIGKILL` (5 seconds). Failure to exit is an error.
+
+### `delete`
+
+```sh
+kiln-engine machine delete <name> [--force]
+```
+
+Refuses a running or unreachable machine unless `--force` is given, in which case it force-stops it first.
+
+Verifies the target is a real directory (not a symlink) directly inside the machines root with the matching name, then removes it and its disk with `remove_dir_all`. Shared cached images are untouched.
+
+Reply: `{"output": "Deleted <name> and its disk."}`
+
+## Access and logs
+
+### `ssh-config`
+
+Returns `{"output": "<ssh config block>"}` and never checks whether the machine is running. The block is:
+
+```text
+Host kiln-<name>
+  HostName 127.0.0.1
+  Port <port>
+  User ubuntu
+  IdentityFile ~/.kiln/machines/<name>/id_ed25519
+  IdentitiesOnly yes
+  StrictHostKeyChecking yes
+  UserKnownHostsFile ~/.kiln/machines/<name>/known_hosts
+```
+
+### `logs`
+
+```sh
+kiln-engine machine logs <name> [lines]
+```
+
+Reads only `serial.log` — never boots the machine. `lines` defaults to `200`; a supplied count is clamped to `1–5000` (non-numeric input is an error).
+
+At most the last 256 KiB of the file is read before splitting into lines. If no serial log exists yet the reply is `{"output": "No serial log yet for <name>."}`
+
+## Reply shapes
+
+| Shape | Actions |
+| --- | --- |
+| `{"items": [...]}` | `list`, `catalog` |
+| `{"items": [...], "output": "..."}` | `create`, `clone`, `import`, `set-passthrough`, `set-resources`, `snapshots` |
+| `{"output": "..."}` | `export`, `snapshot-create/restore/delete`, `start`, `stop`, `delete`, `ssh-config`, `logs` |
+| `{"serialDevices": [...], "usbDevices": [...], "output": "..."}` | `devices` |
+
+## Error codes
+
+When the provider token is `machine`, `machine::error_code` runs before the generic classifier:
+
+| Condition in the message | Code |
+| --- | --- |
+| Contains `checksum-mismatch` | `checksum-mismatch` |
+| Contains `ssh port` or `no free ssh port` | `port-in-use` |
+| Contains `timed out` or `timeout:` | `timeout` |
+| Contains `already exists` or `in progress` | `in-use` |
+| Contains `is running` or `running but` | `running` |
+| Contains `not found`, `was not found`, or `does not exist` | `not-found` |
+| Anything else | Generic `providers::error_code` rules (`invalid`, `conflict`, `runtime`, …). |
+
+<Callout type="warn" title="Names and paths are validated before any QEMU call">
+  Machine names are DNS labels, exported package paths must have an existing parent, and `set-passthrough` accepts only 4-hex-digit USB IDs and existing `/dev/cu.*` character devices. Invalid input returns `invalid` without touching a VM.
+</Callout>
+
+<Cards>
+  <Card icon={<Server />} title="Linux machines guide" description="The user-facing lifecycle, cloning, snapshots, and passthrough." href="/docs/user/machines" />
+  <Card icon={<FolderTree />} title="State files" description="Machine directories, locks, shared images, and file modes." href="/docs/reference/state-files" />
+  <Card icon={<CircleAlert />} title="Engine protocol" description="Reply envelopes, limits, and error classification." href="/docs/reference/engine-protocol" />
+</Cards>

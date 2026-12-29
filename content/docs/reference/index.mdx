@@ -1,0 +1,41 @@
+---
+title: Reference
+description: The kiln-engine command contract, every action and flag, Linux machine commands, files under ~/.kiln, environment variables, ports, and keyboard shortcuts.
+icon: Library
+---
+
+import { Cable, FileText, FolderTree, History, Keyboard, ListTree, Server, Terminal } from 'lucide-react';
+
+This reference documents what the code actually accepts and writes. It is generated from the engine (`engine/src/main.rs` and provider modules), the provisioning script, the Swift app sources, and the build and release scripts, as of **December 2026**.
+
+<Callout type="info" title="Who calls kiln-engine">
+  The Swift app is the primary client, but `kiln-engine` is a standalone executable. You can run it directly from a terminal with `engine/target/debug/kiln-engine` (after `cargo build` in `engine/`) or the release binary inside `.build/Kiln.app/Contents/MacOS/kiln-engine`.
+
+  Every one-shot action prints a single JSON object to stdout.
+</Callout>
+
+## Sections
+
+<Cards>
+  <Card icon={<Cable />} title="Engine protocol" description="Invocation, JSON reply shapes, errors and codes, truncation, streaming frames, and PTY sessions." href="/docs/reference/engine-protocol" />
+  <Card icon={<ListTree />} title="Actions" description="Every Apple and Docker action: arguments, flags, provider availability, and side effects." href="/docs/reference/actions" />
+  <Card icon={<Server />} title="Linux machine actions" description="The machine provider: create, clone, snapshots, export/import, passthrough, resources." href="/docs/reference/machine-actions" />
+  <Card icon={<FolderTree />} title="State files" description="The complete ~/.kiln layout with owners and permission modes." href="/docs/reference/state-files" />
+  <Card icon={<Terminal />} title="Environment and ports" description="Runtime environment variables, build/test variables, fixed host ports, and tool paths." href="/docs/reference/environment" />
+  <Card icon={<Keyboard />} title="Shortcuts" description="Menu commands, page shortcuts, palette, and table navigation." href="/docs/reference/shortcuts" />
+</Cards>
+
+## Quick conventions
+
+- **Providers** — `apple` (Apple Container, the default), `docker` (the Kiln Docker VM), and `machine` (standalone Linux machines; its own command namespace).
+- **Providers never fall back.** Apple-only actions error on Docker and vice versa; the provider is always part of the command.
+- **JSON only for one-shot actions.** `logs-follow`, `exec -it`, `exec-shell`, and `guest-shell` use streaming/PTY frames instead of a final JSON reply.
+- **No forced removal.** Delete actions map to the runtime's plain remove command. `prune-resource <container|image|network|volume>` removes unused resources of one kind on both runtimes; Docker also has `prune` (full system prune including volumes), `prune-build-cache`, `trim`, and `clean-shares`.
+- **Loopback only.** Published ports, SSH forwards, the Docker socket, and local-domain listeners bind to `127.0.0.1`.
+
+## Related guides
+
+<Cards>
+  <Card icon={<FileText />} title="User Guide" description="Task-oriented explanations of every feature." href="/docs/user" />
+  <Card icon={<History />} title="Developer Guide" description="Architecture and implementation details behind these contracts." href="/docs/developers" />
+</Cards>

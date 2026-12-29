@@ -1,0 +1,24 @@
+{
+  "title": "Developer Guide",
+  "description": "Architecture, providers, testing, CI, and contribution workflows.",
+  "icon": "FileCode",
+  "root": true,
+  "pages": [
+    "index",
+    "---[Blocks]Foundations---",
+    "architecture",
+    "repository-tour",
+    "building",
+    "testing",
+    "---[Plug]Providers---",
+    "apple-provider",
+    "docker-provider",
+    "machines-provider",
+    "---[GitPullRequest]Contributing---",
+    "ui",
+    "adding-a-feature",
+    "security",
+    "releasing",
+    "roadmap"
+  ]
+}

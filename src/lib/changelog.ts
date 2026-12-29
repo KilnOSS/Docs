@@ -1,0 +1,124 @@
+import type { ChangelogEntry } from '@fumadocs/changelog';
+import { links } from './shared';
+
+export interface KilnChangelogEntry extends ChangelogEntry {
+  /** Short status labels rendered beside the date. */
+  tags?: string[];
+}
+
+/**
+ * Transcribed from the Kiln repository's CHANGELOG.md (Keep a Changelog
+ * format) and the v0.1.0 GitHub release notes. Keeping the data in the repo
+ * means the docs build never depends on a network fetch (the Kiln repository
+ * is private, so `@fumadocs/changelog/github` cannot read its releases without
+ * a token).
+ */
+export const changelogEntries: KilnChangelogEntry[] = [
+  {
+    id: 'unreleased',
+    title: 'Unreleased',
+    date: new Date('2026-12-26T00:00:00Z'),
+    url: links.changelogFile,
+    tags: ['Work in progress'],
+    content: `Work after the first snapshot.
+
+### Added
+
+- Menu-bar commands backed by \`FocusedValue\`: New (⌘N), Refresh (⌘R), Storage Usage (⌘⇧D) and Stop Runtime.
+- Native row context menu with a double-click primary action on the container table.
+- Sortable table columns and persisted runtime/resource/sort selection.
+- Storage usage summary (\`container system df\` / \`docker system df\`) in the runtime menu.
+- Docker container CPU/memory limits are shown as a subtitle under each container name.
+- Engine actions: Apple \`copy\` between host and container paths, \`disk json\` with normalized storage fields, and \`kill\` for both providers.
+- Optional \`~/.kiln/vm.json\` to tune the Docker VM's CPUs (1-8) and memory (1-8 GiB).
+- A fast SSH readiness probe when the Docker VM is already running.
+- A Kiln menu with Refresh (⌘R), Storage Usage (⌘⇧D), runtime actions and Compose; ⌘1-⌘4 switch pages; the sidebar can be toggled and remembers its state.
+- Grouped, sectioned New Container sheet with a glass action bar on macOS 26.
+- Structured engine error codes (\`not-found\`, \`in-use\`, \`running\`, \`timeout\`, \`invalid\`, \`runtime\`) beside the human message.
+- \`stop <id> [seconds]\` and Docker \`logs --timestamps\`.
+- A ⌘K command palette backed by one command registry, plus Docker published ports in the run sheet.
+- A Kiln-owned Docker API socket (\`~/.kiln/docker.sock\`, 0600 in a 0700 directory) exposed through SSH stream-local forwarding, with controls in the runtime menu.
+- A native menu-bar extra and a Settings window for Docker VM resources.
+- Host folder sharing into the Docker guest over read-only 9p, with path validation and content-addressed staging.
+- A native storage usage sheet with per-resource rows and capacity bars.
+- New containers default to the Small preset (1 CPU, 256 MiB), which measured faster to start and uses less memory than Apple's defaults.
+- Removable \`Runtime\` and \`Resource\` community files: \`SECURITY.md\`, \`CODE_OF_CONDUCT.md\`, \`SUPPORT.md\`, \`CHANGELOG.md\`, \`CONTRIBUTING.md\`, GitHub issue/PR templates and a CI workflow, plus project docs under \`docs/\`.
+- App source layout split into \`app/Sources\` (\`KilnApp.swift\`, \`Workspace.swift\`, \`Inventory.swift\`, \`Models/\`, \`Views/\`), \`app/Tests\` and \`app/Info.plist\`.
+- Public GitHub repository at [github.com/ranveersoni98/Kiln](${links.github}), with \`v0.1.0\` available as a pre-release developer build.
+- On-demand update checker: the app checks the GitHub releases page when asked and never installs an update silently.
+
+### Changed
+
+- Source layout moved from \`macOS/\` and \`Tests/\` to \`app/Sources/\`, \`app/Tests/\` and \`app/Info.plist\`.
+- The engine no longer copies child output when it is already valid UTF-8, streams Docker JSON lines into rows instead of building an intermediate array, and writes port bindings without per-port strings.
+- The window no longer forces an orange tint; controls follow the macOS accent color.
+- Docker listings are mapped row by row; Apple listings parse the array once.
+- Engine unit tests grew from 6 to 25 (removal mapping, multi-port details, per-resource rows, resource limits, bounded output, lossless text, VM config and readiness, log options, error codes).
+- Inventory sharing is waiter-counted, listing and action timeouts are separate, and retained result text is capped at 512 KiB.
+
+### Fixed
+
+- Resource limits no longer crowd the Address/Ports column and truncate it; they render as a subtitle.
+- \`kiln-engine apple logs\` with no container id no longer panics; it returns a structured \`invalid\` error.
+- The row action menu no longer shows a redundant disclosure chevron.
+- Removal now carries the resource kind from the reviewed row instead of reading the sidebar at execution time, so the confirmed item is the deleted one.
+- Copy ID copies the runtime id, not the table's composite identifier.
+- Stale \`qmp.sock\`/\`vm.pid\` state is cleared before starting the Docker VM, and a missing backing image now fails with an actionable message.
+- Guest provisioning uses an atomic, checksum-verified download with a temp-file trap and refreshes \`seed.iso\` when the SSH key rotates.
+
+### Removed
+
+- Nothing yet.
+
+### Security
+
+- Engine commands are now capped in time (600 s) and output (512 KiB), and the UI can cancel an in-flight engine call.`,
+  },
+  {
+    id: 'v0.1.0',
+    title: '0.1.0 — First snapshot',
+    date: new Date('2026-12-23T00:00:00Z'),
+    url: `${links.releases}/tag/v0.1.0`,
+    versions: [{ name: 'kiln', version: '0.1.0' }],
+    tags: ['Pre-release'],
+    content: `First snapshot of Kiln: a native macOS container workspace with a Rust command engine.
+
+The pre-release developer build requires Apple Silicon and macOS 14+. The app is ad hoc signed and not notarized, so Gatekeeper blocks it on another Mac — verify the SHA-256 checksum before opening.
+
+### Added
+
+- Native SwiftUI macOS workspace (one window, sidebar, tables, search field, toolbar, sheets, confirmation dialogs, SF Symbols and system appearance).
+- Rust engine (\`kiln-engine\`) invoked per request as a short-lived subprocess over JSON on stdin/stdout, with no always-on daemon and no idle polling.
+- Apple Container as the default provider, driving the installed \`/usr/local/bin/container\` CLI.
+- Optional Kiln Docker VM provider: an isolated QEMU/Hypervisor.framework Linux guest (Ubuntu 24.04 ARM64, 2 vCPU, 2 GiB RAM, sparse 32 GiB disk, SSH on \`127.0.0.1:55229\`), provisioned with Docker Engine and Compose. The guest image is verified against its published SHA256 checksum on first boot.
+- Docker Compose support (\`config\`, \`up\`, \`ps\`, \`stop\`) from a trusted standalone file streamed over stdin.
+- Containers, images, networks and volumes, with search and sortable columns.
+- Container lifecycle actions: start, stop and restart.
+- Container logs (last 200 lines), inspect output and one-shot \`exec\` shell commands.
+- Live resource usage sampling while the stats view is open.
+- Storage usage summary and image pulling by reference.
+- Detached run with optional resource presets (Small 1 CPU / 256 MiB, Balanced 2 CPU / 512 MiB, or Apple defaults), a network, a named volume mounted at \`/data\` and a read-only shared folder at \`/workspace\`.
+- TCP port publication such as \`8080:80\`, bound to \`127.0.0.1\` only, with clickable port links in the UI.
+- Removal of containers, networks and volumes behind an explicit confirmation dialog (including keyboard delete).
+- Brief inventory caching, invalidated after mutating actions, plus cancellable engine calls from the UI.
+- Bounded engine output (capped at 512 KiB) and timeouts for long-running commands.
+
+### Changed
+
+- No entries for the first snapshot.
+
+### Fixed
+
+- No entries for the first snapshot.
+
+### Removed
+
+- No entries for the first snapshot.
+
+### Security
+
+- The app and its helper are ad hoc signed only and not notarized. Gatekeeper will not trust a copy downloaded or moved to another Mac, so treat builds as developer-only until a signed and notarized release exists. See [docs/SECURITY.md](${links.github}/blob/main/docs/SECURITY.md) and [docs/RELEASE.md](${links.github}/blob/main/docs/RELEASE.md).
+- Published ports are forced to loopback (\`127.0.0.1\`) and validated; engine arguments are passed as an argv array and quoted across the one SSH shell boundary.
+- The Docker VM is a single-user trust boundary, not a sandbox for hostile code: a compose file runs with root in the guest, and the guest can reach host loopback services through QEMU user-mode networking. See [docs/SECURITY.md](${links.github}/blob/main/docs/SECURITY.md).`,
+  },
+];

@@ -1,0 +1,153 @@
+---
+title: Engine protocol
+description: How kiln-engine is invoked, the JSON reply and error envelopes, error codes, truncation, resource limits, streaming log frames, and PTY sessions.
+icon: Terminal
+---
+
+import { Braces, CircleAlert, Terminal } from 'lucide-react';
+
+`kiln-engine` is a short-lived command-line helper bundled inside `Kiln.app/Contents/MacOS`. Each request spawns it with an argument vector, it talks to the selected runtime, writes JSON (or frames) to stdout, and exits.
+
+It holds no state between invocations and runs no daemon.
+
+## Invocation
+
+```text
+kiln-engine <provider> <action> [arguments...]
+```
+
+| Provider token | Backing system |
+| --- | --- |
+| `apple` | Apple Container at `/usr/local/bin/container` |
+| `docker` | Ubuntu 24.04 ARM64 guest under QEMU/HVF, reached over SSH on `127.0.0.1:55229` |
+| `machine` | Standalone Ubuntu 24.04 ARM64 QEMU guests under `~/.kiln/machines` (dispatched before the Apple/Docker provider check) |
+
+Any other provider token fails with `Unknown provider`. An unknown action fails with `Unsupported action`. Missing or invalid arguments fail with a readable message before any runtime is contacted.
+
+Arguments are validated before use:
+
+- **Targets** (names, IDs, references, checkpoint/snapshot names) must be non-empty, must not start with `-`, and must not contain whitespace. Several have narrower rules (see [Actions](/docs/reference/actions)).
+- **Host paths** must be absolute and pass the target check.
+- **Ports** are `host:guest` pairs of integers from 1 to 65535 where applicable; host forwards and Kubernetes local ports have higher minimums.
+- **Numeric options** (log lines, stop timeout, CPU count, memory) are parsed and range-checked.
+
+## Reply envelopes (one-shot actions)
+
+Stdout is exactly one JSON object followed by a newline.
+
+| Shape | Used by | Example |
+| --- | --- | --- |
+| `{"output": "<text>"}` | Most mutating and text actions, and single-value reads (`logs`, `inspect`, `usage`, `stats`, `disk`, `pod-logs`, Kubernetes lifecycle and kubeconfig actions, most machine actions) | `{"output":"Saved alpine to /Users/me/alpine.tar"}` |
+| `{"items": [...]}` | List actions: `containers`, `images`, `networks`, `volumes`, `pods`, `services`, `k8s-status`, `machine list`, `machine catalog`, `machine snapshots`. On the container list actions an `output` field is added only when the 5,000-row cap was hit. | `{"items":[{"key": …}]}` |
+| `{"items": [...], "output": "…"}` | Lists with a summary or note: `disk json` (Apple), `run-published` on Docker (its single item is the forward record), and machine `create`, `clone`, `import`, `set-passthrough`, `set-resources`, and `snapshots` | `{"items":[{…}],"output":"Created dev (Ubuntu 24.04) on SSH port 55230. It is stopped."}` |
+| `{"serialDevices": [...], "usbDevices": [...], "output": "…"}` | `machine devices` | `{"serialDevices":["/dev/cu.usbmodem…"],"usbDevices":[],"output":"Available host devices"}` |
+| Row object (`key`, `name`, `source`, …) | `k8s-forward-start` returns the forward row directly, not wrapped in `items` | `{"key":"forward/127.0.0.1:8080","state":"Started",…}` |
+
+The Swift client's `Reply` decoder treats missing fields as empty and accepts any of these shapes.
+
+### List item shape
+
+Provider resource lists (`containers`, `images`, `networks`, `volumes`, plus Kubernetes and machine lists) normalize into rows with these common keys:
+
+| Field | Meaning |
+| --- | --- |
+| `key` | Stable identifier used for selection (container/image/network/volume ID, name, or composite key). |
+| `name` | Display name. |
+| `source` | Image reference, image architecture, network mode/driver, or list-specific source. |
+| `state` | Runtime state where applicable (`running`, `exited`, pod phase, machine state), otherwise empty. |
+| `detail` | Secondary text: published ports (containers), creation date, subnet, scope, or list-specific detail. |
+| `limits` | Apple resource limits rendered as text (for example `2 CPU · 512 MiB`), otherwise empty. |
+| `localPorts` | Array of host loopback ports parsed from published-port information. |
+
+Apple rows are projected from `container … --format json` output; Docker rows from one JSON object per line (`--format '{{json .}}'`). Apple containers replace `detail` with a rendered published-port list (`127.0.0.1:8080 → 80`) when available.
+
+### Limits
+
+| Limit | Value | Behaviour when exceeded |
+| --- | --- | --- |
+| Runtime command timeout | **600 seconds** | The child is terminated; the action fails with `Runtime command timed out after 600 seconds` → code `timeout`. |
+| Captured stdout / stderr | **512 KiB** each | Both pipes are drained fully, but only a capped portion is kept. `stdout` keeps its **first** 512 KiB and appends `\n[output truncated by Kiln]\n`. `stderr` keeps its first 512 KiB by default; commands that report their real error at the end (`compose pull`, `build`, and the machine image download) keep the **last** 512 KiB with `[output truncated by Kiln]\n` placed first. Failed actions use the captured stderr text in the error message. Archive/file exports (`image-save`, `container-export`, `volume-export`) write straight to a file and are not subject to the text cap. |
+| Provider list rows | **5,000** (`MAX_ITEMS`) | Rows beyond the cap are dropped and `output` carries `Showing the first 5000 items; output truncated by Kiln`. Applies to `containers`, `images`, `networks`, and `volumes`. |
+| Kubernetes list rows | **500** | `pods` and `services` keep the first 500 rows and append one extra notice row (`key: "notice"`, `name: "Truncated"`, `detail: "Showing the first 500 items"`). There is no `output` field. |
+| Streaming log line | **60 KiB** per line | Longer lines are cut and suffixed with `… [line truncated]`. |
+
+Streams for command arguments: `docker` actions pass options quoted into one remote shell command using POSIX single-quote splicing; helper scripts are sent over stdin or as fixed text. Apple and host commands use argument arrays with no shell.
+
+## Error envelope
+
+A failed action writes one JSON object and exits with status **1**:
+
+```json
+{"error": "docker image pull\nError response from daemon: pull access denied for private/app", "code": "pull-failed"}
+```
+
+`error` is the full context chain (outer context + underlying message). `code` is chosen by `providers::error_code`, or by `machine::error_code` when the provider token is `machine`.
+
+### Error codes
+
+| Code | When it is produced |
+| --- | --- |
+| `not-running` | Message starts with `not-running:` (used by Kubernetes helpers and several VM-backed checks). |
+| `unsupported` | Message starts with `unsupported:` (for example Kubernetes on Apple Container). The bare word `unsupported` without the prefix falls through to `invalid`. |
+| `unauthorized` | Message prefixed `unauthorized:`. |
+| `timeout` | Message prefixed `timeout:` or containing `timed out`. |
+| `pull-failed` | Image fetch failures: `pull access denied`, `manifest unknown`, `failed to resolve reference`, `docker compose pull`, `error pulling image`. |
+| `not-found` | `no such container/image/network/volume/object`, `not found`, `does not exist`, `unable to find`, `unknown container`, `no container with`. |
+| `in-use` | `is in use`, `in use by`, `already in use`, `being used`, `is using`, `active endpoints`, `has dependent`, `dependent container`, `referenced by`. |
+| `running` | `running container`, `container is running`, `is running`, `stop the container before`, `must be stopped`. |
+| `invalid` | Validation failures: `expected`, `missing`, `must be`, `must not`, `enter a`, `choose a`, `only available`, `invalid`, `unknown`, `unsupported`, `unrecognized`. |
+| `conflict` | Message beginning `conflict:` — checked after the keyword rules so a Docker `conflict: … is in use` remains `in-use`. |
+| `runtime` | Fallback for any other runtime failure. |
+
+Machine-specific codes are evaluated before the generic classifier: `checksum-mismatch` (message mentions it), `port-in-use` (`ssh port` or `no free ssh port`), `timeout`, `in-use` (`already exists` or `in progress`), `running` (`is running` or `running but`), `not-found`.
+
+<Callout type="warn" title="Classification is heuristic">
+  Codes are derived from message text, not from provider exit codes. Treat `code` as a stable user-facing category and read `error` for the authoritative cause. The engine prefixes its own errors with stable words (`not-running:` etc.) where precision matters.
+</Callout>
+
+## Streaming action: `logs-follow`
+
+`logs-follow <id> [--timestamps|-t|timestamps]` does not print a reply envelope and accepts no line-count argument. It follows the runtime's log stream (`logs -f`) as newline-delimited JSON frames until the runtime log process exits:
+
+```json
+{"line": "GET / 200"}
+{"error": "No such container: web", "code": "not-found"}
+{"exit": 0}
+```
+
+- `line` frames carry one log line at a time (capped at 60 KiB).
+- `error` frames carry a message and a code classified from the last 4 KiB of the runtime's stderr.
+- `exit` frames end every stream with the runtime process's exit status. A non-zero runtime status is data, not an engine failure, so the engine itself exits `0` after streaming completes.
+- Output is unbuffered per frame; closing stdout (for example terminating the reader) ends the stream.
+
+## Interactive action: PTY sessions
+
+`exec -it <id> [command]`, `exec-shell <id> [command]`, and `guest-shell` (Docker only) allocate a pseudo-terminal in the engine and run the runtime child on the replica. Bytes are relayed as newline-delimited JSON frames.
+
+They exit with the child's exit code and print **no** JSON reply.
+
+| Direction | Frame | Meaning |
+| --- | --- | --- |
+| Engine → client | `{"out":"<base64>"}` | Terminal output bytes (up to 16 KiB decoded per frame). |
+| Engine → client | `{"exit": n}` | Child exit status; ends the session. |
+| Engine → client | `{"error":"…"}` | Session failure message. |
+| Client → engine | `{"in":"<base64>"}` | Keyboard/paste bytes (up to 64 KiB decoded per frame). |
+| Client → engine | `{"resize":{"cols":N,"rows":M}}` | Resize the PTY; columns clamp to 1–500, rows to 1–200. |
+| Client → engine | `{"close":true}` | End input / close the session. |
+
+- Lines are limited to 1 MiB; unknown fields are ignored so either side can add fields later.
+- Input is buffered with backpressure; closing the engine's stdin or sending `close` triggers a hangup, escalating from HUP to TERM after 2 seconds and KILL after 4 seconds.
+- For Docker, the engine invokes `ssh -tt`; `exec` commands run through the runtime CLI as `sh -c <command>` (one-shot) or an interactive shell on the PTY. `guest-shell` opens an SSH TTY directly into the Ubuntu guest.
+
+## How the app consumes replies
+
+- `Inventory` launches the bundled engine with `Process` and an argument array (never a shell).
+- Listing requests time out after 30 seconds; other actions get 600 seconds.
+- Output retained per reply is capped at 512 KiB (tail-kept).
+- A non-zero exit with an `error` field surfaces the message and code; cancellation is distinguished from failure.
+
+<Cards>
+  <Card icon={<Braces />} title="Actions reference" description="Arguments and behaviour for every action." href="/docs/reference/actions" />
+  <Card icon={<Terminal />} title="Machine actions" description="The machine provider's separate action set." href="/docs/reference/machine-actions" />
+  <Card icon={<CircleAlert />} title="Troubleshooting by error code" description="Map codes to common fixes in the User Guide." href="/docs/user/troubleshooting" />
+</Cards>

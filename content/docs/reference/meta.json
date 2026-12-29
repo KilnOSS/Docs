@@ -1,0 +1,17 @@
+{
+  "title": "Reference",
+  "description": "Engine protocol, actions, files, environment variables, and shortcuts.",
+  "icon": "Library",
+  "root": true,
+  "pages": [
+    "index",
+    "---[Braces]Engine---",
+    "engine-protocol",
+    "actions",
+    "machine-actions",
+    "---[SlidersHorizontal]State, environment, and shortcuts---",
+    "state-files",
+    "environment",
+    "shortcuts"
+  ]
+}

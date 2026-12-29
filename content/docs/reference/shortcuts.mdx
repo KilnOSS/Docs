@@ -1,0 +1,69 @@
+---
+title: Keyboard shortcuts
+description: Every menu shortcut, page shortcut, Settings shortcut, and common sheet shortcut in the Kiln app.
+icon: Keyboard
+---
+
+import { Command, Keyboard, Settings } from 'lucide-react';
+
+Kiln registers its menu commands in `KilnApp.swift` and its page shortcuts from the sidebar page definitions. The table below reflects the current app source.
+
+## Global menu shortcuts
+
+| Shortcut | Command | Notes |
+| --- | --- | --- |
+| `⌘N` | New… | Opens the New container sheet on Containers and Images, the create sheet on Volumes and Networks, and the create-machine sheet on Machines. Does nothing on Kubernetes pages. |
+| `⇧⌘N` | New Window | Opens another main window. |
+| `⌘K` | Command Palette | Search and run any registered command. |
+| `⌘R` | Refresh | Invalidates the current inventory and reloads the visible page. |
+| `⌘⌫` | Delete Selected | Removes the selected resource(s) after confirmation. Never forces removal. |
+| `⌃⌘S` | Toggle Sidebar | Shows or hides the navigation sidebar. |
+| `⇧⌘D` | Storage Usage | Opens the Storage sheet for the current runtime (plus **Clean shares** on the Docker VM). |
+| `⇧⌘U` | Check for Updates… | Manual update check; opens the GitHub releases page. Never installs automatically. |
+| `⌘,` | Settings… | Opens the Settings window. |
+| `⇧⌘C` | Copy visible screen (terminal) | Copies the terminal's visible text from the focused terminal. Also used in the log view for copying. |
+
+## Page shortcuts
+
+| Shortcut | Page | Sidebar position |
+| --- | --- | --- |
+| `⌘1` | Containers | Workspace |
+| `⌘2` | Images | Workspace |
+| `⌘3` | Volumes | Workspace |
+| `⌘4` | Networks | Workspace |
+| `⌘5` | Machines | Workspace (Linux machines, independent of runtime) |
+| `⌘6` | Pods | Kubernetes |
+| `⌘7` | Services | Kubernetes |
+
+The sidebar shows a **Workspace** section in the order Containers, Images, Volumes, Networks, Machines. The **Kubernetes** section with Pods and Services appears only for the Docker runtime (and Kubernetes controls are available there).
+
+The shortcut numbers follow the page order 1–7 rather than the visual order of the two sections.
+
+## Sheet and view shortcuts
+
+| Shortcut | Where | Action |
+| --- | --- | --- |
+| `⌘R` | Open Ports panel | Refresh the listening-port list. |
+| `⌘F` | Log sheet | Focus the find field. |
+| `⌘G` / `⇧⌘G` | Log sheet | Find next / previous match. |
+| `⌘K` | Log sheet | Clear the buffered lines in the view (the stream keeps running). |
+| `⇧⌘C` | Log sheet, terminal, Kubernetes pod log sheet | Copy the displayed/selected text. |
+| `⇧⌘E` | Log sheet | Export buffered lines, or only the matching lines when a search is active. |
+| `esc` | Most sheets | Cancel / dismiss. |
+| `return` | Most sheets | Confirm the default action (Create, Save, Start, and so on). |
+
+## Settings
+
+Open Settings with `⌘,`. The window contains:
+
+- **Docker VM** — CPUs and memory fields with Save; changes apply after restarting the VM.
+- **Live file shares** — up to eight read-write folders with Save; applies after restarting the VM.
+- **Inventory cache** — read-only display of the compiled-in 20-second lifetime.
+- **Local Domains** — toggle **Enable automatic container domains**, edit the HTTP port, view proxy/DNS status, copy test commands and container URLs, and Install/Uninstall `kiln.local`.
+- **Updates** — manual **Check for Updates…** button.
+
+<Cards>
+  <Card icon={<Command />} title="Interface tour" description="Pages, toolbar, row menus, and shortcut overview in the User Guide." href="/docs/user/interface-tour" />
+  <Card icon={<Keyboard />} title="SwiftUI app internals" description="How commands, the palette, and Workspace are wired." href="/docs/developers/ui" />
+  <Card icon={<Settings />} title="Local domains guide" description="Enable the proxy, install the resolver, and understand each status row." href="/docs/user/local-domains" />
+</Cards>

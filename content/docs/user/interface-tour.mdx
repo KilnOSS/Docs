@@ -1,0 +1,117 @@
+---
+title: Interface tour
+description: A quick map of the Kiln window — sidebar, toolbar, tables, row menus, command palette, menu bar extra, and Settings.
+icon: PanelsTopLeft
+---
+
+import { Container, Globe, Keyboard } from 'lucide-react';
+
+Kiln is one native window. The sidebar switches between resource pages, the toolbar changes with the page, and each table row has a `⋯` menu with the actions that apply to that resource. If you know the name of an action but not where it lives, press `⌘K` and search for it.
+
+<Screenshot
+  src="/screenshots/containers-list.png"
+  alt="Kiln main window on the Containers page with three containers listed, the sidebar on the left, toolbar across the top, and the Apple Container runtime card at the bottom left."
+  caption="The Containers page on Apple Container. The sidebar picks the resource and runtime; the toolbar holds page actions; each row has a ⋯ menu."
+  width={1600}
+  height={1000}
+/>
+
+## Sidebar
+
+| Page | Shortcut | What it shows |
+| --- | --- | --- |
+| **Containers** | `⌘1` | Containers on the selected runtime |
+| **Images** | `⌘2` | Images on the selected runtime |
+| **Volumes** | `⌘3` | Volumes on the selected runtime |
+| **Networks** | `⌘4` | Networks on the selected runtime |
+| **Machines** | `⌘5` | Standalone Linux VMs (independent of the runtime picker) |
+| **Pods** | `⌘6` | Kubernetes pods (Docker VM only) |
+| **Services** | `⌘7` | Kubernetes services (Docker VM only) |
+
+At the bottom of the sidebar, the runtime card shows the selected provider (Apple Container or Kiln Docker VM) and whether it's connected. The `⋯` button next to it opens **Runtime Actions**:
+
+- **Storage Usage** and **Open Ports** for both runtimes.
+- For the Docker VM: **Open Guest Shell**, **Start/Stop Docker Socket**, **Create Docker Context**, **Trim Disk**, **Clean Share Cache**, and **Start/Stop Kubernetes**.
+- **Start Runtime** and **Stop Runtime…** at the bottom.
+
+Toggle the sidebar with `⌃⌘S`.
+
+## Toolbar
+
+The toolbar changes with the page. Common controls:
+
+- **New (`+`)** creates the resource for the current page: a container, volume, network, or machine.
+- **Filter** narrows the table by name or state. Some pages add more filters, such as status or namespace.
+- **Quick Database** opens the one-click database presets.
+- **Commands** opens the command palette.
+- **Refresh** reloads the current list from the runtime.
+- **Compose** opens the Compose project sheet.
+- **Load Image** appears on Images; **Import FS** appears on Containers; **Import** appears on Machines.
+- When you select containers, the toolbar also shows batch actions (Start, Stop, Restart, Remove) and a **Resource snapshot** button for live usage.
+
+**Open Ports** lives in the sidebar runtime card and Runtime Actions menu. It lists host TCP listeners and UDP endpoints owned by user-visible processes, including ports Kiln didn't publish.
+
+## Tables and row menus
+
+Tables show two-line rows: a primary name and secondary details like state, image, ports, or size. Click a column header to sort. Clicking a container's published port opens `http://127.0.0.1:<port>` in your browser.
+
+The row menu (`⋯` or right-click) holds actions for that resource:
+
+| Resource | Row actions |
+| --- | --- |
+| **Containers** | Start / Stop, Restart, Stop with Timeout…, Kill…, Run Shell Command…, Live Resource Usage…, Open HTTP/HTTPS Domain (when enabled), Export Filesystem…, Logs, Inspect, Copy ID, Remove…. Running Docker containers also get Pause / Unpause; Docker containers also get Rename…, Resource Limits…, Commit to Image…, and Manage Checkpoints… |
+| **Images** | Run, Tag Image…, Push Image…, Save Image…, Inspect, Copy ID, Remove… |
+| **Volumes** | Export Volume… and Import into Volume… (Docker VM only), Inspect, Copy ID, Remove… |
+| **Networks** | Connect Container… and Disconnect Container… (Docker VM only), Inspect, Copy ID, Remove… |
+| **Kubernetes pods** | Logs…, Copy Pod Name, Copy Namespace |
+| **Kubernetes services** | Forward Port…, Copy Cluster IP, Copy Service Name |
+| **Linux machines** | Start, Stop, Clone…, Export…, Snapshots…, Resources…, Devices…, SSH Config, Logs, Delete… (some actions need the machine stopped) |
+
+Removing anything asks for confirmation first.
+
+To act on several containers at once, select them with `⌘`-click or `⇧`-click, then use the toolbar or press `⌘⌫`. Batch Start, Stop, and Restart only run when every selected container is already in the matching state, so Kiln never applies half a batch. Batch remove asks once and leaves images and volumes alone.
+
+## Command palette
+
+Press `⌘K` to open the command palette. It uses the same command list as the menus, so it covers navigation, refresh, runtime actions, registry login/logout, and destructive actions (which still ask for confirmation).
+
+<Screenshot
+  src="/screenshots/command-palette.png"
+  alt="The Kiln command palette open over the Containers page, listing Refresh, Registry Login, Registry Logout, Running Container Usage, Start Runtime, Stop Runtime, and Storage Usage, with 47 commands available."
+  caption="Press ⌘K anywhere in the window to search commands. The palette shows shortcuts where one exists and the total command count at the bottom."
+  width={1600}
+  height={1000}
+/>
+
+## Copying and exporting
+
+- Press `⇧⌘C` in an interactive shell to copy the visible terminal screen.
+- Copy a resource ID or other details from its row menu or by copying selected rows; rows copy in table order.
+- Export logs from the log sheet, either all buffered lines or only the lines that match your search.
+- Export a container's filesystem to a tar from **Export Filesystem…**. On the Docker VM, you can import that tar as an image from the Containers toolbar.
+
+## Menu bar extra
+
+Kiln adds a menu bar extra for quick checks. It shows provider status **only when you open it** (it starts as "Not checked"), lists running containers, and offers shortcuts such as copying `DOCKER_HOST`.
+
+It never polls, starts a runtime, or removes anything by itself.
+
+## Settings
+
+Open Settings with `⌘,`. The sections are:
+
+- **Docker VM:** CPUs (1–8) and memory (1024–8192 MiB). Save, then restart the VM to apply changes.
+- **Live file shares:** up to eight read-write folders shared with the Docker VM. Save, then restart the VM.
+- **Inventory cache:** shows the compiled-in cache lifetime (read-only).
+- **Local Domains:** automatic container domains proxy and the `kiln.local` resolver/CA install and uninstall controls.
+- **Updates:** manual check for a newer release.
+
+## Try it
+
+Press `⌘K`, type `storage`, and press Return. The Storage Usage sheet opens for the current runtime. Close it with `Done`.
+
+<Cards>
+  <Card icon={<Container />} title="Docker VM settings" description="CPU, memory, and live file share configuration." href="/docs/user/docker-vm" />
+  <Card icon={<Globe />} title="Local Domains" description="Enable the proxy and install the local resolver and CA." href="/docs/user/local-domains" />
+  <Card icon={<Keyboard />} title="Full shortcut list" description="Every menu shortcut in one table." href="/docs/reference/shortcuts" />
+</Cards>

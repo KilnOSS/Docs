@@ -1,0 +1,95 @@
+---
+title: Repository tour
+description: A map of the Kiln repository — app sources, Rust engine modules, provisioning, scripts, workflows, and docs.
+icon: FolderTree
+---
+
+import { FileCode2, Hammer, Terminal } from 'lucide-react';
+
+The repository has no Xcode project and no generated workspace configuration. `build.sh` compiles the engine and the Swift sources directly, and the engine is embedded in the app bundle.
+
+## Top level
+
+| Path | What it is |
+| --- | --- |
+| `app/` | SwiftUI app: `Info.plist`, `Kiln.icon` asset, `Sources/`, and `Tests/`. |
+| `engine/` | Rust crate `kiln-engine` (version 0.2.0). |
+| `runtime/` | `provision.sh`, the Docker guest provisioning script embedded into the engine at build time. |
+| `scripts/` | Packaging and notarization (`package.sh`, `notarize.sh`), opt-in runtime E2E (`runtime-e2e.sh`), and benchmarks. |
+| `docs/` | Engineering and research notes: testing, release, security, safety design, benchmarks, Docker parity, Apple Compose, and more. |
+| `.github/workflows/` | `ci.yml`, `engine.yml`, and `release.yml`. |
+| `build.sh` | Builds the release engine + Swift app, bundles the helper, signs, verifies, and optionally notarizes. |
+| `app/Info.plist` | App metadata: bundle id `dev.kiln.Kiln`, version `0.1.1` (build 2), macOS 14.0 minimum, releases feed. |
+| `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE` | Project documentation and the GPL-3.0 license. |
+
+<Callout type="warn" title="Some docs/ notes are historical">
+  Files such as `docs/COMPARISON.md`, `docs/DOCKER-PARITY-GAPS.md`, `docs/APPLE-COMPOSE.md`, and parts of `docs/TESTING.md` were written before later features landed. The code is current; use `docs/` for design intent, measurements, and known gaps that still hold.
+</Callout>
+
+## The Swift app (`app/Sources`)
+
+| File / folder | Role |
+| --- | --- |
+| `KilnApp.swift` | App entry, window scenes, menu commands and shortcuts (`⌘K`, file/edit/view/runtime menus), Settings scene. |
+| `Workspace.swift` | The main window state machine: selected page/runtime, tables, sheets, action dispatch to the engine, inventory refresh and invalidation. |
+| `Inventory.swift` | `Reply` decoding, engine process runner, and the coalescing inventory cache. |
+| `UpdateChecker.swift` | On-demand GitHub releases check; never installs automatically. |
+| `LocalDomains.swift`, `DomainsProxy.swift` | Local CA/certificates, resolver/keychain installer, loopback HTTP/HTTPS proxy and DNS responder. |
+| `QuickDatabasePreset.swift` | The six database presets, images, ports, env vars, and data directories. |
+| `Models/` | Pure Swift models and protocols: `Command` (command registry), `Row`, `Machine`, `Checkpoint`, `ContainerBatch`, `ContainerDashboard`, `DockerVMSettings`, `K8s`, `OpenPort`, `EngineStream`, `LogStream`, `LogRing`, `PTYProtocol`, `PTYSession`, `TerminalBuffer`, `TerminalKeys`, `VTParser`. |
+| `Views/` | SwiftUI + AppKit views: `Sidebar`, `WorkspaceToolbar`, `ResourceTable`, `SettingsView`, `Sheets`, `LogSheet`, `TerminalSheet`/`TerminalView`, `LiveStats`, `ContainerDashboardView`, `StorageSheet`, `OpenPortsSheet`, `Kubernetes`, `Machines`, `MachineSnapshotsSheet`, `MachineResourcesSheet`, `QuickDatabaseSheet`, `ContainerImportSheet`, `CommandPalette`, `MenuBarView`, `Glass`, `States`. |
+
+`app/Tests/` holds standalone XCTest-free test programs compiled by `swiftc` in CI: `InventoryTests.swift`, `TerminalTests.swift`, and `FeatureModelTests.swift`.
+
+## The Rust engine (`engine/src`)
+
+| Module | Responsibility |
+| --- | --- |
+| `main.rs` | Argument parsing, the action dispatch table, and JSON output. This is the best entry point for understanding any action. |
+| `engine/model.rs` | Shared validation (`target`, ports, publish specs), row projection for both providers, `MAX_ITEMS` (5,000) capping, human-readable byte formatting. |
+| `engine/output.rs` | Bounded command execution: 512 KiB cap, 600 s timeout, head/tail retention, non-blocking drain, truncation markers. |
+| `engine/pty.rs`, `engine/frame.rs`, `engine/base64.rs` | Interactive PTY sessions, frame encoding for streaming/PTY traffic over stdout, and base64 support. |
+| `engine/stream.rs` | `logs-follow` streaming frames. |
+| `providers/mod.rs` | Command construction for both providers, error-code classification, removal mapping, interactive command building, `kiln` context creation. |
+| `providers/vm.rs` | Docker VM config (`vm.json`), QEMU launch, SSH options/multiplexing, disk/seed readiness, `docker-prefix` caching, live-share roots and stable guest paths. |
+| `providers/apple.rs` | Apple-specific helpers: build argv, launch flags, JSON stats normalization, copy path resolution, logs options, disk summaries. |
+| `providers/share.rs` | Read-only 9p staging into `~/.kiln/shares`, bind-argument rewriting, Docker run argument splitting, and cache cleanup. |
+| `providers/forward.rs` | QMP host-forward ledger (`~/.kiln/forwards.json`), port validation, activation/deactivation/removal. |
+| `providers/compose.rs` | Docker Compose staging into the guest, verb/flag allow-lists, service-name validation, published-port forwarding. |
+| `providers/apple_compose/` | Strict Compose subset parser (`yaml.rs`), typed model (`model.rs`), planner (`plan.rs`), and per-project state (`state.rs`). |
+| `providers/build.rs` | Docker image builds from a host context: `.dockerignore` handling via `context.rs`, 2 GiB cap, tar over SSH stdin. |
+| `providers/checkpoint.rs` | CRIU / experimental daemon config enablement in the guest, with rollback on failure. |
+| `providers/k8s.rs` | k3s install/start/stop/disable, loopback API tunnel, kubeconfig rewriting, pods/services/logs, port forwards. |
+| `providers/socket.rs` | Kiln-owned Docker API socket: detached SSH `-N -L` forward, owner-only paths, pidfile checks. |
+| `providers/machine.rs` | Standalone QEMU Linux machines: lifecycle, snapshots, clone, export/import, devices, resources, SSH config, logs. |
+| `context.rs` | Build-context tar creation and `.dockerignore` matching (patterns, negation, anchoring, `.git`/`.kiln` always excluded). |
+
+<Callout type="info" title="Modules, not fixed file names">
+  The engine is organized as modules rather than one file; provider-specific code lives under `providers/`. Expect modules to move as the engine evolves — start at `main.rs`'s dispatch table and follow the function.
+</Callout>
+
+## Runtime provisioning
+
+`runtime/provision.sh` is embedded into the engine and run inside the freshly booted Docker guest. It sets up Docker Engine and Compose and prepares the Ubuntu user environment.
+
+New VM provisions also include CRIU and Docker's experimental checkpoint support; existing VMs keep their daemon configuration until checkpoint support is explicitly enabled from the app.
+
+## Scripts and workflows
+
+| File | Purpose |
+| --- | --- |
+| `scripts/package.sh` | After `./build.sh`, produces `Kiln-<version>.zip`, `Kiln-<version>.dmg`, and `.sha256` files, signing the DMG too. |
+| `scripts/notarize.sh` | Submits the app for notarization using a keychain profile (`KILN_NOTARY_PROFILE`), invoked by `build.sh` only for Developer ID identities. |
+| `scripts/runtime-e2e.sh` | Opt-in real-runtime checks (`apple`, `docker`, `both`) using uniquely named fixtures. |
+| `scripts/benchmark.sh` | Read-only container benchmarks with paired OrbStack comparisons. |
+| `scripts/benchmark-swift.sh`, `scripts/SwiftBenchmark.swift` | Synthetic log and terminal workload benchmarks against `HEAD`. |
+| `.github/workflows/ci.yml` | Rust fmt/test/clippy, `./build.sh`, signature verify, Swift tests, artifact upload. |
+| `.github/workflows/engine.yml` | Rust-only path-filtered CI: fmt, build, test, clippy for all targets. |
+| `.github/workflows/release.yml` | On `v*` tags: build, verify, package, and publish a pre-release with assets. |
+
+<Cards>
+  <Card icon={<Hammer />} title="Building" description="The exact build pipeline and signing behaviour." href="/docs/developers/building" />
+  <Card icon={<Terminal />} title="Testing and CI" description="Every check CI runs, plus opt-in runtime matrices." href="/docs/developers/testing" />
+  <Card icon={<FileCode2 />} title="Reference: state files" description="What each module writes under ~/.kiln." href="/docs/reference/state-files" />
+</Cards>
+

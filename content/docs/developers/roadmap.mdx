@@ -1,0 +1,76 @@
+---
+title: Limitations and roadmap
+description: What Kiln deliberately does not do today, the known gaps in each layer, and the directions listed by the project.
+icon: Map
+---
+
+import { Compass, ListChecks, Scale } from 'lucide-react';
+
+The items on this page are **not shipped features**. They describe Kiln's limits and future directions as of December 2026. Check the [repository](https://github.com/ranveersoni98/Kiln) and [CHANGELOG](https://github.com/ranveersoni98/Kiln/blob/main/CHANGELOG.md) for the latest state.
+
+## Current limitations
+
+### Platform and runtime
+
+- **Apple Silicon only.** No x86 emulation, Rosetta containers, or multi-architecture builds. Builds pin `linux/arm64`.
+- **macOS 14+.** The app is built with `swiftc` against the macOS 14 SDK and uses `@Observable` and modern SwiftUI APIs.
+- **Pre-release, not notarized by default.** Distribution builds are ad hoc or locally signed unless a Developer ID and notary profile are configured. There is no silent or automatic update installation.
+- **No Go, Electron, or browser-server component.** Intentionally native: SwiftUI + AppKit, Rust engine.
+
+### Providers
+
+- **No automatic fallback.** Apple Container is the default; if it fails, Kiln reports the error rather than switching to Docker. The two runtimes do not share images, volumes, networks, or containers.
+- **Docker requires QEMU from Homebrew.** The Docker VM and Linux machines expect `qemu-system-aarch64` and `qemu-img` under `/opt/homebrew/bin/`.
+- **Docker bind mounts are read-only by default.** Live read-write access is limited to at most eight configured roots and requires a VM restart to change.
+- **Docker Compose staging limits.** Projects over 2 GiB, projects that are the home directory (or contain it), and Compose files referencing remaining Mac-only paths are refused. `up` is always detached and only a small flag allow-list is supported.
+- **Apple Compose is a strict subset.** Only `config`, `up`, `ps`, `stop`, and `down`; image-based services only; no `build`, `deploy`, `profiles`, `secrets`, `configs`, or Compose watch. Unsupported keys are errors.
+- **No separate credential vault.** Kiln can run registry login/logout on both runtimes and passes the password on stdin without saving it; each runtime keeps credentials in its own credential store. Kiln does not inject credentials into builds or Compose.
+
+### Docker VM–only features
+
+- **Kubernetes** runs opt-in single-node k3s inside the Docker VM only. It does not auto-start with the VM, needs at least 4 GiB free and swap off, and currently pins `v1.37.4+k3s1`.
+- **Checkpoints** require Docker experimental mode and CRIU in the guest. Existing VMs must enable support once while no containers are running. CRIU has workload compatibility limits, and there is no checkpoint delete action exposed by the engine (use the Docker CLI bridge).
+- **Volume export/import, container import, full system prune, build-cache prune, VM trim, clean share cache, socket/context, and the guest shell** are Docker-only. Per-type prune, registry login/logout, and tag/push work on both runtimes.
+- **Pause/unpause, rename, live resource limits, commit-to-image, and network connect/disconnect** are Docker-only; per-container CPU/memory presets on launch are Apple-only. The app controls Start/Stop Kubernetes and kubeconfig only — installing and uninstalling k3s are engine commands (`k8s-enable`, `k8s-disable`).
+- **`copy` between host and container** is Apple-only. On Docker the equivalent needs the socket bridge or container export/import.
+
+### Local domains, UI, and state
+
+- **Local domains are loopback-only and opt-in.** HTTPS uses port 18443 and DNS uses 15353; only the HTTP port is configurable. Only running containers that publish a port get a hostname. Installing the resolver and trusting the CA requires administrator approval.
+- **Inventory cache lifetime is compiled in** at 20 seconds and is shown read-only in Settings.
+- **No SwiftUI UI-automation tests.** The Swift test programs cover models and state presenters; layout and accessibility are verified manually.
+- **Runtime behaviour is only covered by opt-in end-to-end scripts**, because CI runners have no Apple Container runtime.
+- **Docker guest image trust.** `provision.sh` verifies the Ubuntu cloud image against a checksum from the same origin; the Linux machines provider pins a dated image and digest instead.
+- **`KILN_HOME` is not an engine setting.** Kiln's state directory is always `~/.kiln`; only the benchmark script uses `KILN_HOME`.
+
+## Roadmap directions
+
+These are future directions, not commitments or schedules:
+
+| Direction | Status |
+| --- | --- |
+| Broaden live file sharing beyond the current configured-root model | Listed short term |
+| Improve VM recovery and resource controls | Listed short term |
+| Continue Dev Containers support | Listed short term |
+| Opt-in remote hosts | Listed short term |
+| Git-to-environment workflows | Future work |
+| Finder integration | Future work |
+| Windows via a WinUI 3 shell over the same Rust engine contract with a WSL 2 provider | Future; no Windows code exists in the repository yet |
+
+<Callout type="info" title="How to read older design notes">
+  Some files under `docs/` (for example `COMPARISON.md`, `DOCKER-PARITY-GAPS.md`, `APPLE-COMPOSE.md`, and parts of `TESTING.md`) are earlier design records. Features such as the Apple Compose subset, checkpoints, Kubernetes, socket/context, and machine snapshots have since been implemented.
+
+  The code is current; use those notes only for design rationale and measurements that still hold.
+</Callout>
+
+## Suggesting or building a change
+
+- Open a feature request with the [issue templates](https://github.com/ranveersoni98/Kiln/issues/new/choose).
+- Read [Adding a feature](/docs/developers/adding-a-feature) and [CONTRIBUTING.md](https://github.com/ranveersoni98/Kiln/blob/main/CONTRIBUTING.md) before a pull request.
+- Security reports go through the private advisory flow described in [Security model](/docs/developers/security).
+
+<Cards>
+  <Card icon={<Compass />} title="Developer Guide" description="Architecture, providers, testing, and contribution rules." href="/docs/developers" />
+  <Card icon={<Scale />} title="User Guide: troubleshooting" description="Known limitations and fixes for users." href="/docs/user/troubleshooting" />
+  <Card icon={<ListChecks />} title="Open issues" description="Bugs, requests, and tracked work on GitHub." href="https://github.com/ranveersoni98/Kiln/issues" />
+</Cards>

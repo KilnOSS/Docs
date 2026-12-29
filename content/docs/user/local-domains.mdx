@@ -1,0 +1,112 @@
+---
+title: Local domains
+description: Serve running containers at name.kiln.local over loopback HTTP and HTTPS, and install the local resolver and certificate authority.
+icon: Globe
+---
+
+import { Globe, Lock, TriangleAlert } from 'lucide-react';
+
+Kiln can give containers friendly `*.kiln.local` hostnames. Two features work together:
+
+1. **Automatic container domains:** a loopback proxy that routes `http://<name>.kiln.local:<port>` and `https://<name>.kiln.local:18443` to the ports a running container publishes.
+2. **`kiln.local` installation:** a local DNS resolver and certificate authority so macOS and your browser trust `*.kiln.local` without per-connection flags.
+
+Nothing runs or is installed until you enable it or click Install. Every listener binds to `127.0.0.1` only.
+
+## What you'll need
+
+- A running container that publishes a port on the selected runtime. Only running containers with published ports get a domain.
+- For plain `http://` testing without installing anything, you only need the automatic container domains toggle.
+- For hostname lookup without a port and trusted HTTPS, you'll install the local resolver and CA. macOS asks for administrator approval during that step.
+
+## Enable automatic container domains
+
+Open **Settings → Local Domains** (`⌘,`) and turn on **Enable automatic container domains**.
+
+| Service | Address | Notes |
+| --- | --- | --- |
+| HTTP proxy | `http://127.0.0.1:18080` (default, editable) | Routes by `Host` header: `<container>.kiln.local` → the container's published port. |
+| HTTPS proxy | `https://127.0.0.1:18443` | TLS listener using Kiln's local leaf certificate. |
+| DNS responder | `127.0.0.1:15353` | Answers `A 127.0.0.1` only for names Kiln knows. |
+
+- The HTTP proxy port can be changed in Settings. The HTTPS and DNS ports are fixed.
+- Once the proxy is running, Settings lists each container domain (for example `web.kiln.local`) with clickable HTTP and HTTPS links.
+- Names come from container names. A container named `web` is served at `web.kiln.local`. Names are validated as host labels; invalid names aren't listed.
+- Stopping or removing the container makes its name return an error ("No running container is published as …").
+
+You can test the HTTP proxy without changing DNS:
+
+```sh title="Test the HTTP proxy with a Host header"
+curl -H 'Host: web.kiln.local' http://127.0.0.1:18080
+```
+
+## Install the local resolver and CA
+
+Click **Install** in the **kiln.local** section of Settings. macOS asks for administrator approval because installation writes a system resolver file and trusts a certificate in your login keychain.
+
+What Install does:
+
+- Writes `/etc/resolver/kiln.local` so DNS lookups for `kiln.local` go to `127.0.0.1` port `15353`.
+- Generates a local certificate authority (`Kiln Local CA`) and a wildcard leaf certificate for `*.kiln.local` and `kiln.local` under `~/.kiln/domains`. The directory uses mode `0700`, keys use mode `0600`, and certificates are generated with `/usr/bin/openssl`.
+- Trusts the CA in your login keychain so macOS and compatible browsers accept the HTTPS proxy's certificate.
+
+**Uninstall** reverses the resolver and trust settings and removes Kiln's certificate directory. Use it if you stop using local domains or want to rotate the CA.
+
+<Callout type="warn" title="A trusted local CA is powerful">
+  Trusting a local CA means anything holding its private key can sign certificates your Mac trusts. Kiln keeps the keys owner-only under `~/.kiln/domains`, and the CA is only created when you explicitly click Install. Uninstall removes it.
+</Callout>
+
+## Use it
+
+<Steps>
+<Step>
+
+### Start a container with a published port
+
+On either runtime, create a container named `web` and publish `8080:80`. On Apple Container, enter `8080:80` in **Local TCP port**. On the Docker VM, enter it in **Published port**. Published ports are loopback-only on both runtimes, which is exactly what the proxy targets.
+
+</Step>
+<Step>
+
+### Turn on domains and install the resolver once
+
+In **Settings → Local Domains**, turn on **Enable automatic container domains**. If you want `web.kiln.local` to resolve directly and HTTPS to be trusted, click **Install** once and approve the prompt.
+
+The status rows show whether the HTTP proxy, HTTPS proxy, DNS responder, resolver, and CA trust are active.
+
+</Step>
+<Step>
+
+### Open the domain
+
+Use the links listed in Settings, or open:
+
+```text
+http://web.kiln.local:18080
+https://web.kiln.local:18443
+```
+
+The port in the URL is the proxy port (HTTP default 18080, HTTPS 18443), not the container's published port.
+
+</Step>
+</Steps>
+
+## How it fits together
+
+- **HTTP:** the proxy reads the `Host` header, looks up the running container with that published name, and forwards to its loopback port.
+- **HTTPS:** the TLS listener uses the wildcard `*.kiln.local` certificate signed by Kiln's local CA, then proxies the same way.
+- **DNS:** the resolver answers `127.0.0.1` for known container names and `kiln.local`; other queries are refused.
+- **Scope:** every listener binds to `127.0.0.1`. Nothing is exposed to your network and no request leaves the Mac through the proxy.
+
+## If it doesn't work
+
+- **The name returns an error instead of the app:** the container isn't running, or it doesn't publish a port. Start it and confirm the port works at `127.0.0.1`.
+- **The name doesn't resolve:** DNS only works after the **kiln.local** Install step writes the resolver file. Without it, the DNS responder only listens on `127.0.0.1:15353`.
+- **HTTPS warns about the certificate:** the local CA isn't trusted in your login keychain. Uninstall and Install again, or trust the CA again.
+- More checks are in [Troubleshooting](/docs/user/troubleshooting#local-domains).
+
+<Cards>
+  <Card icon={<Lock />} title="Security overview" description="Trust boundaries for the CA, resolver, and loopback proxy." href="/docs/developers/security" />
+  <Card icon={<Globe />} title="State files and ports" description="Certificate paths, ports, and preferences at a glance." href="/docs/reference/state-files" />
+  <Card icon={<TriangleAlert />} title="Domain not resolving?" description="Troubleshooting checks for proxies and resolver state." href="/docs/user/troubleshooting#local-domains" />
+</Cards>

@@ -1,0 +1,129 @@
+---
+title: Kubernetes
+description: Run opt-in single-node k3s inside the Kiln Docker VM, browse Pods and Services, view pod logs, and forward ports.
+icon: Ship
+---
+
+import { Cable, SquareTerminal, TriangleAlert } from 'lucide-react';
+
+Kubernetes support is **opt-in**, **Docker VM only**, and runs a single-node [k3s](https://k3s.io/) cluster inside the Kiln Docker VM. Apple Container has no guest to install k3s into and returns an explicit "not available" error.
+
+<Callout type="warn" title="Kubernetes never starts by itself">
+  Installing k3s leaves its systemd unit disabled. Starting the cluster is always a separate action, and it uses extra CPU and memory in the Docker VM.
+</Callout>
+
+## What you'll need
+
+- The Kiln Docker VM installed with QEMU and running. See [Kiln Docker VM](/docs/user/docker-vm).
+- At least **4 GiB free** in `/var/lib` inside the guest and **swap off**. The installer refuses otherwise.
+- An arm64 guest (always true for Kiln's Docker VM). k3s is never downloaded through Rosetta.
+- At least 2 CPUs and 4096 MiB of memory assigned to the VM are recommended. The default VM has 2048 MiB, so raise memory in **Settings → Docker VM** and restart the VM before installing if you can.
+
+## Install and start Kubernetes
+
+<Steps>
+<Step>
+
+### Start the Docker VM
+
+Select **Kiln Docker VM** in the sidebar runtime picker and start it from **Runtime Actions**. Wait until the runtime is connected.
+
+</Step>
+<Step>
+
+### Install k3s once
+
+The app doesn't have an install button for k3s. Run the engine action from a checkout or build:
+
+```sh title="Terminal"
+kiln-engine docker k8s-enable
+```
+
+Kiln installs the pinned arm64 k3s release (`v1.37.4+k3s1`, verified against a pinned SHA-256) inside the guest, along with `kubectl`, `crictl`, and `ctr` symlinks and config. It also makes sure `iptables` and `conntrack` are present. If the VM has less than 2 CPUs or 4096 MiB, the command prints a warning but still installs.
+
+</Step>
+<Step>
+
+### Start the cluster
+
+Switch to the Docker VM, then open **Pods** (`⌘6`) or **Services** (`⌘7`). The status strip at the top shows whether Kubernetes is installed and running. Click **Start Kubernetes** there, or choose **Runtime Actions → Start Kubernetes**.
+
+The API server runs inside the guest on port 6443, and Kiln opens a loopback SSH tunnel on `127.0.0.1:6445` so your Mac can reach it. Wait for the status to show running.
+
+</Step>
+<Step>
+
+### Browse Pods and Services
+
+Use the **Namespace** field to filter by namespace (empty means all namespaces), the status picker to filter by phase, and the search field to narrow the list by name. Kubernetes search accepts multiple terms. Each inventory is capped at 500 items, and errors are shown instead of being hidden.
+
+</Step>
+</Steps>
+
+## Kubeconfig
+
+Kiln keeps its own kubeconfig at `~/.kiln/k8s/kubeconfig` and never touches `~/.kube/config`.
+
+- The context is named `kiln-docker` and the server URL is rewritten to `https://127.0.0.1:6445`.
+- Click **Kubeconfig…** in the Pods or Services status strip to see the path, copy the `KUBECONFIG` value, or reveal the file in Finder. The file contains cluster credentials, so Kiln doesn't print its contents.
+- Use it directly with your own `kubectl`:
+
+```sh title="Terminal"
+kubectl --kubeconfig ~/.kiln/k8s/kubeconfig get pods -A
+```
+
+## Pods, Services, and logs
+
+- **Pods:** select a pod and use **Logs…** in its `⋯` menu to view logs. The sheet supports a container name, line count, timestamps, and `--previous`. **Copy Pod Name** and **Copy Namespace** are also in the row menu.
+- **Services:** use **Forward Port…** in the row menu or forward bar. **Copy Cluster IP** and **Copy Service Name** are in the row menu.
+
+## Port forwarding
+
+<Steps>
+<Step>
+
+### Add a forward
+
+Choose **Forward Port…** on a service or in the forward bar. Pick the namespace and target, a local port, and a remote port.
+
+</Step>
+<Step>
+
+### Check the local port rules
+
+The local port must be between **1024 and 65535**, can't be `6445` (the Kubernetes API tunnel) or `55229` (the Docker VM SSH port), and must be free on your Mac. The remote port must be between 1 and 65535.
+
+</Step>
+<Step>
+
+### Open or stop it
+
+Active forwards appear in the forward bar with **Open URL**, **Copy URL**, and **Stop Forward**. Forward metadata is stored under `~/.kiln/k8s/forwards`.
+
+</Step>
+</Steps>
+
+## Stop or remove Kubernetes
+
+- **Runtime Actions → Stop Kubernetes** stops the cluster and its port forwards without uninstalling k3s.
+- To uninstall k3s, run the engine action. Add `--delete-data` to remove cluster data too (the VM must be running for that form):
+
+```sh title="Terminal"
+kiln-engine docker k8s-disable
+kiln-engine docker k8s-disable --delete-data
+```
+
+Neither form modifies `~/.kube/config`.
+
+## Limits
+
+- Single-node k3s inside the Docker VM only. There's no multi-node or Apple Container support.
+- k3s needs arm64, at least 4 GiB free in `/var/lib`, and swap off. 2 CPUs and 4096 MiB of VM memory are recommended.
+- Cluster state and pod images share the VM's disk. Use **Storage Usage** to keep an eye on space.
+- Inside the guest, `kubectl` is a symlink to k3s. On the Mac, use your own `kubectl` with Kiln's kubeconfig.
+
+<Cards>
+  <Card icon={<Cable />} title="Kubernetes in the Docker provider" description="Loopback tunnel, pinned install script, and forward tracking." href="/docs/developers/docker-provider#kubernetes" />
+  <Card icon={<SquareTerminal />} title="Kubernetes action reference" description="k8s-* flags, pod log options, and forward validation." href="/docs/reference/actions#kubernetes-docker-only" />
+  <Card icon={<TriangleAlert />} title="Troubleshooting" description="Diagnose install, start, and tunnel failures." href="/docs/user/troubleshooting#kubernetes" />
+</Cards>

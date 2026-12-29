@@ -1,0 +1,100 @@
+---
+title: Apple Container provider
+description: How the engine wraps Apple's container CLI, maps launch options, parses output, and runs the built-in Compose subset on the default provider.
+icon: Apple
+---
+
+import { Boxes, Cable, Globe } from 'lucide-react';
+
+Apple Container is the default provider. The engine drives Apple's CLI directly at **`/usr/local/bin/container`** — there is no VM, no daemon owned by Kiln, and no fallback to Docker.
+
+## How calls are made
+
+`providers::command(false, args)` builds `Command::new("/usr/local/bin/container")` and passes each argument separately. Nothing is joined into a shell word. Validation happens before this point in `main.rs` (identifiers, ports, paths, references, log options, stop timeouts).
+
+| Action | Apple CLI call |
+| --- | --- |
+| `containers` | `ls -a --format json` |
+| `images` / `networks` / `volumes` | `image ls`, `network ls`, `volume ls` with `--format json` |
+| `boot` | probe `system status`; if not running, `system start --enable-kernel-install` |
+| `shutdown` | `system stop` |
+| `pull`, `tag`, `push` | `image pull`, `image tag`, `image push` |
+| `delete <kind> <id>` | `delete`, `image delete`, `network delete`, or `volume delete` — never forced |
+| `start`, `stop`, `kill`, `inspect` | direct; restart is `stop` then `start`; `stop` uses `--time <seconds>` (0–300) |
+| `logs` | `logs -n <1..=5000> <id>`; timestamps rejected on Apple |
+| `logs-follow` | `logs -f <id>` streamed as NDJSON frames |
+| `stats` | `stats --no-stream --format json <id>` → compact summary line; falls back to table format only if JSON is rejected |
+| `exec`, `exec -it`, `exec-shell` | `exec <id> sh -c <cmd>` one-shot; `exec -it <id> sh [-lc <cmd>]` on a PTY |
+| `build` | `build --platform linux/arm64 -t <tag> [-f <file>] <context>` |
+
+The boot path probes `system status` first because starting an already-running runtime re-registers launchd services and pays several XPC round trips. A missing or stopped runtime returns a readable error rather than falling through.
+
+## Launch options
+
+The **New container** sheet and Quick Database presets call `launch`:
+
+```text title="Engine action"
+kiln-engine apple launch <name> <image> <preset> <host:guest|""> <network|""> <volume[:/path]|""> <folder|""> [--env KEY=value ... --] [cmd...]
+```
+
+`launch` builds a single `run -d --name <name>` command:
+
+| Setting | Behaviour |
+| --- | --- |
+| `preset` | `small` → `--cpus 1 --memory 256M`; `balanced` → `--cpus 2 --memory 512M`; `default` → no limits |
+| port | `host:guest` → `-p 127.0.0.1:<host>:<guest>` (loopback only) |
+| network | `--network <name>`; a single network name, no commas |
+| volume | `--mount type=volume,source=<name>,target=<path>`; target defaults to `/data` and must be absolute |
+| folder | `--mount type=bind,source=<dir>,target=/workspace,readonly`; must be an existing absolute directory without commas or line breaks |
+| env | `--env KEY=value` pairs before `--`; names must be uppercase letters, digits, and underscores; values cannot contain line breaks |
+| command | appended as the container command (the app uses `sh -c <command>` when the optional command field is set) |
+
+`run` and `run-published` use the same loopback `publish()` helper. `run-published` on Apple simply adds `-p 127.0.0.1:host:guest`.
+
+## Stats and storage normalisation
+
+- **Stats** — Apple returns a JSON array; the engine takes the first element and formats `CPU <time> · <used> / <limit> · net rx <bytes> tx <bytes> · <n> proc`. The dashboard action returns normalized fields (`cpu`, `memory`, `networkRx`, `networkTx`, `processes`) and `null` for Docker-only `health` and `restartCount`.
+- **Disk** — `disk` runs `container system df` for text output. `disk json` runs `container system df --format json`, which Apple-only; the engine projects rows and computes a summary line.
+
+## Host ↔ container copy
+
+`copy` is Apple-only. `copy_paths` requires exactly one side to start with `container:` and rewrites it to `<id>:<path>` so the caller never splices an id into a path.
+
+Both sides must be non-empty, must not start with `-`, and must not contain line breaks or NUL. Host paths must be absolute.
+
+With the Docker provider, `copy` fails with "Copy is only available with Apple Container".
+
+## Compose on Apple Container
+
+Apple's runtime has no Compose engine, so `providers/apple_compose/` implements a strict subset:
+
+| Module | Role |
+| --- | --- |
+| `yaml.rs` | A small YAML reader for the supported Compose shape. |
+| `model.rs` | Typed Compose model with explicit key support; unsupported keys are errors, not no-ops. Includes services, networks, volumes, healthchecks, dependency conditions, ports, volumes, environment, and per-service flags. |
+| `plan.rs` | Deterministic planning: project/service labels (`com.docker.compose.project`, `com.docker.compose.service`), networks and volumes, dependency ordering with cycle rejection, relative bind mounts staged through read-only shares, loopback-only ports, health gates. |
+| `state.rs` | Per-project state at `~/.kiln/compose/<project>.json`, recording exactly which resources Kiln created. |
+| `mod.rs` | `config`, `up`, `ps`, `stop`, `down` verbs; `down` only removes resources recorded in the project state (no prefix scans, no `--all`, no pruning). |
+
+Compose project names are validated as safe single path components (max 63 chars, alphanumeric start, `[A-Za-z0-9_.-]`).
+
+Health waits are bounded — up to 600 seconds per service and 900 seconds for one `up` — so a failing healthcheck cannot hang the UI indefinitely. Only arm64 images are accepted; Rosetta is never requested.
+
+## Local domains and ports
+
+The engine only ensures published ports bind to `127.0.0.1`. The app's [Local Domains](/docs/user/local-domains) loopback proxy targets those ports and maps `<container>.kiln.local` to them. Container naming and hostname validation for domains happen in Swift (`DomainHost`).
+
+## Limitations encoded in the engine
+
+- No checkpoints, Kubernetes, Docker socket/context, volume archives, container import, full system prune, build-cache prune, trim, clean shares, guest shell, live read-write shares, pause/unpause, rename, live resource limits, commit-to-image, or network connect/disconnect.
+- `copy`, `launch`, `disk json`, and per-container CPU/memory presets are Apple-only. `container-import`, `volume-import`, `volume-export`, `prune`, `prune-build-cache`, `trim`, `clean-shares`, `socket`, `context`, `pause`, `unpause`, `rename`, `update-limits`, `commit`, `network-connect`, `network-disconnect`, and all `k8s-*`/`checkpoint-*` actions return explicit "only available with the Kiln Docker VM / Apple Container" errors.
+- `prune-resource`, registry login/logout, tag/push, and `inspect-resource` work on Apple Container as well as Docker.
+- Timestamps on logs are Docker-only.
+- `build` pins `linux/arm64`.
+
+<Cards>
+  <Card icon={<Boxes />} title="Docker VM provider" description="The QEMU guest that fills the gaps Apple Container leaves." href="/docs/developers/docker-provider" />
+  <Card icon={<Cable />} title="Apple Compose action reference" description="Accepted verbs, keys, and validation rules." href="/docs/reference/actions#compose" />
+  <Card icon={<Globe />} title="Local domains" description="How the app-side proxy, resolver, and CA work." href="/docs/user/local-domains" />
+</Cards>
+

@@ -1,0 +1,106 @@
+---
+title: Quick databases
+description: Launch PostgreSQL, MySQL, MariaDB, MongoDB, Redis, or Valkey from a preset on either runtime.
+icon: Database
+---
+
+import { Database, HardDrive } from 'lucide-react';
+
+**Quick Database** creates a ready-to-use database container from a preset. It also creates a persistent named volume, mounts it at the database's data directory, and publishes the database port on `127.0.0.1` only. It works on both Apple Container and the Kiln Docker VM.
+
+## What you'll need
+
+- A running runtime in Kiln (Apple Container or the Kiln Docker VM).
+- A free local port for the database. If the image isn't in the runtime yet, Kiln pulls it during launch.
+- A password for PostgreSQL, MySQL, MariaDB, or MongoDB. Redis and Valkey start without authentication.
+
+## Presets
+
+| Preset | Image | Container port | Username | Database | Password |
+| --- | --- | --- | --- | --- | --- |
+| PostgreSQL | `postgres:17-alpine` | 5432 | `kiln` | `kiln` | Required |
+| MySQL | `mysql:8.4` | 3306 | `root` | `kiln` | Required |
+| MariaDB | `mariadb:11.4` | 3306 | `root` | `kiln` | Required |
+| MongoDB | `mongo:8.0` | 27017 | `kiln` | `admin` | Required |
+| Redis | `redis:7-alpine` | 6379 | — | — | None |
+| Valkey | `valkey/valkey:8-alpine` | 6379 | — | — | None |
+
+## Launch a database
+
+<Screenshot
+  src="/screenshots/quick-database.png"
+  alt="The Quick Database sheet in Kiln with PostgreSQL selected, image postgres:17-alpine, container name kiln-postgres, local port 5432, and a generated password field."
+  caption="The Quick Database sheet. Pick a preset, name the container, choose a free local port, and generate or enter a password."
+  width={1600}
+  height={1000}
+/>
+
+<Steps>
+<Step>
+
+### Pick a preset
+
+Open **Containers** (`⌘1`) and click **Quick Database** in the toolbar. Choose one of the six presets in the **Database** picker. The sheet shows the image it will use.
+
+</Step>
+<Step>
+
+### Set the name, port, and password
+
+- **Container name:** 1–63 ASCII characters, starting with a letter or digit, followed by letters, digits, `_`, `.`, or `-`.
+- **Local port:** 1–65535 and free on your Mac. The default matches the database's usual port.
+- **Password:** required for PostgreSQL, MySQL, MariaDB, and MongoDB. You can type one or click **Generate password**. For Redis and Valkey, the sheet notes that the database starts without authentication and is published on localhost only.
+
+Kiln shows a generated password once after startup and doesn't save it, so copy it before closing the result sheet.
+
+</Step>
+<Step>
+
+### Start it
+
+Click **Start Database**. If the image isn't local yet, the runtime pulls it. Kiln creates a volume named `kiln-<name>-data-<suffix>` and starts a detached container with that volume mounted at the database's data directory.
+
+On Apple Container, the container launches with the **Balanced** preset (2 CPUs, 512 MiB). On the Docker VM, it uses the VM's guest defaults and Kiln's host-side port forward.
+
+If launch fails, Kiln deletes the volume it just created so you don't have to clean it up by hand.
+
+</Step>
+<Step>
+
+### Connect on localhost
+
+The result sheet shows the endpoint, container name, volume, and credentials. From your Mac, connect to `127.0.0.1:<local port>`:
+
+```sh title="Examples (use your chosen local port)"
+psql -h 127.0.0.1 -p 5432 -U kiln -d kiln
+mysql -h 127.0.0.1 -P 3306 -u root -p kiln
+mongosh "mongodb://kiln@127.0.0.1:27017/admin"
+redis-cli -h 127.0.0.1 -p 6379
+```
+
+</Step>
+</Steps>
+
+<Callout type="info" title="Environment variables inside the container">
+  PostgreSQL receives `POSTGRES_USER=kiln`, `POSTGRES_PASSWORD`, `POSTGRES_DB=kiln`, and `PGDATA=/var/lib/postgresql/data/pgdata`. MySQL uses `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE=kiln`; MariaDB uses `MARIADB_ROOT_PASSWORD` and `MARIADB_DATABASE=kiln`; MongoDB uses `MONGO_INITDB_ROOT_USERNAME=kiln` and `MONGO_INITDB_ROOT_PASSWORD`. Redis and Valkey receive no environment variables.
+</Callout>
+
+## Data and cleanup
+
+Data lives in the generated named volume at the image's standard data directory:
+
+| Preset | Data directory |
+| --- | --- |
+| PostgreSQL | `/var/lib/postgresql/data` (with `PGDATA` in a `pgdata` subfolder) |
+| MySQL, MariaDB | `/var/lib/mysql` |
+| MongoDB | `/data/db` |
+| Redis, Valkey | `/data` |
+
+- Remove the container when you're done with it, but keep the volume while you still need the data. Removing a container never removes its volume.
+- On the **Docker VM**, you can back up or restore the volume as a tar archive from the Volumes page. See [Volumes and networks](/docs/user/storage#volumes).
+- When you no longer need the data, delete the volume explicitly from the **Volumes** page. It can't be removed while a container is using it.
+
+<Cards>
+  <Card icon={<HardDrive />} title="Volumes and storage" description="Create volumes, export Docker volumes, and reclaim space." href="/docs/user/storage" />
+  <Card icon={<Database />} title="Containers" description="Logs, shells, live usage, and the launch options behind the sheet." href="/docs/user/containers" />
+</Cards>
