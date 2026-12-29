@@ -103,7 +103,7 @@ const docsTracks = [
   {
     number: '04',
     title: 'Changelog',
-    description: 'What shipped in 0.2.0 and earlier releases.',
+    description: 'What shipped in 0.2.2 and earlier releases.',
     href: '/changelog',
   },
 ];
@@ -112,20 +112,15 @@ export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col">
       {/* Hero */}
-      <section className="border-b border-fd-border">
+      <section className="relative overflow-hidden border-b border-fd-border">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 left-1/4 -z-10 h-[420px] w-[640px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(244,120,42,0.14),transparent_70%)] blur-2xl"
+        />
         <div className="mx-auto max-w-6xl px-6 pt-16 pb-12 sm:pt-24 sm:pb-16">
           <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-16">
             <div>
-              <div className="flex items-center gap-3">
-                <KilnMark className="size-10 rounded-[10px]" />
-                <p className="font-mono text-[11px] leading-4 text-fd-muted-foreground">
-                  Kiln for macOS
-                  <br />
-                  Pre-release · Apple Silicon
-                </p>
-              </div>
-
-              <h1 className="mt-8 max-w-3xl text-5xl leading-[1.02] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">
+              <h1 className="max-w-3xl text-5xl leading-[1.02] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">
                 Run containers natively on your Mac.
               </h1>
 
@@ -135,19 +130,19 @@ export default function HomePage() {
                 you ask it to.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <a
                   href={links.releases}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex items-center gap-2 rounded-md bg-fd-primary px-4 py-2.5 text-sm font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground shadow-sm transition-all hover:opacity-90"
                 >
                   Download for macOS
                   <ArrowRight className="size-4" />
                 </a>
                 <Link
                   href="/docs"
-                  className="text-sm font-medium underline decoration-fd-border underline-offset-4 transition-colors hover:text-fd-primary"
+                  className="inline-flex items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground transition-colors hover:bg-fd-accent"
                 >
                   Read the docs
                 </Link>
@@ -155,15 +150,15 @@ export default function HomePage() {
                   href={links.github}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex items-center gap-2 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+                  className="inline-flex items-center gap-2 px-2 py-2 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
                 >
-                  <GitHubMark className="size-3.5" />
+                  <GitHubMark className="size-4" />
                   GitHub
                 </a>
               </div>
 
               <p className="mt-5 font-mono text-[11px] leading-5 text-fd-muted-foreground">
-                Pre-release builds · macOS 14 or later · GPL-3.0 · Not notarized yet
+                v0.2.2 · Apple Silicon · macOS 14+ · GPL-3.0
               </p>
             </div>
 
