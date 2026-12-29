@@ -1,8 +1,8 @@
 import { source } from '@/lib/source';
 import { notFound } from 'next/navigation';
-import { generateOGImage } from 'fumadocs-ui/og';
-import { appName, getPageImageUrl } from '@/lib/shared';
-import { ogColors, OgMark } from '@/components/og-mark';
+import { getPageImageUrl } from '@/lib/shared';
+import { getActiveDocTrack } from '@/lib/tracks';
+import { renderKilnOg } from '@/components/kiln-og';
 
 export const revalidate = false;
 
@@ -11,12 +11,12 @@ export async function GET(_req: Request, { params }: RouteContext<'/og/docs/[...
   const page = source.getPage(slug.slice(0, -1));
   if (!page) notFound();
 
-  return generateOGImage({
+  const track = getActiveDocTrack(`/docs/${page.slugs[0] ?? ''}`);
+
+  return renderKilnOg({
+    eyebrow: track?.title ?? 'Documentation',
     title: page.data.title,
     description: page.data.description,
-    site: appName,
-    icon: <OgMark />,
-    ...ogColors,
   });
 }
 

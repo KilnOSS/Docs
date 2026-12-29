@@ -5,6 +5,8 @@ const withMDX = createMDX();
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  // Takumi ships native bindings for Open Graph rendering, so leave it unbundled.
+  serverExternalPackages: ['takumi-js', '@takumi-rs/core'],
   async rewrites() {
     return [
       {

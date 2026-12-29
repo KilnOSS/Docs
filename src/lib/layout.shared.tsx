@@ -22,30 +22,6 @@ export function baseOptions(): BaseLayoutProps {
     githubUrl: links.github,
     links: [
       {
-        text: 'User Guide',
-        url: '/docs/user',
-        active: 'nested-url',
-        icon: <BookOpen />,
-      },
-      {
-        text: 'Developer Guide',
-        url: '/docs/developers',
-        active: 'nested-url',
-        icon: <FileCode />,
-      },
-      {
-        text: 'Reference',
-        url: '/docs/reference',
-        active: 'nested-url',
-        icon: <Library />,
-      },
-      {
-        text: 'Changelog',
-        url: links.changelog,
-        active: 'nested-url',
-        icon: <ScrollText />,
-      },
-      {
         type: 'menu',
         text: 'Project',
         items: [
@@ -78,6 +54,30 @@ export function baseOptions(): BaseLayoutProps {
             external: true,
           },
         ],
+      },
+      {
+        text: 'User Guide',
+        url: '/docs/user',
+        active: 'nested-url',
+        icon: <BookOpen />,
+      },
+      {
+        text: 'Developer Guide',
+        url: '/docs/developers',
+        active: 'nested-url',
+        icon: <FileCode />,
+      },
+      {
+        text: 'Reference',
+        url: '/docs/reference',
+        active: 'nested-url',
+        icon: <Library />,
+      },
+      {
+        text: 'Changelog',
+        url: links.changelog,
+        active: 'nested-url',
+        icon: <ScrollText />,
       },
     ],
   };

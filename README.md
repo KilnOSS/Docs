@@ -52,7 +52,10 @@ Open <http://localhost:3000>.
 | `src/app/(home)/changelog/` | On-site changelog page |
 | `src/app/docs/layout.tsx` | Docs shell: per-track page tree projection |
 | `src/app/docs/[[...slug]]/` | Docs page renderer (with per-page actions, GitHub edit/last-updated footer, and OG images) |
-| `src/app/og/docs/[...slug]/` | Generated Open Graph images (real Kiln icon) |
+| `src/app/opengraph-image.tsx` | Custom landing/changelog Open Graph image (Takumi) |
+| `src/app/og/docs/[...slug]/route.tsx` | Custom Open Graph images per docs page (Takumi, real Kiln icon) |
+| `src/components/kiln-og.tsx` | Kiln-branded Takumi OG template (icon colours, eyebrow pill, title, description) |
+| `src/components/open-in-ai.tsx` | "Open in AI" docs action (ChatGPT, Claude, Cursor) |
 | `src/app/api/search/route.ts` | Search endpoint |
 | `src/app/api/mcp/route.ts` | MCP server for docs search and page reading |
 | `src/components/docs-shell.tsx` | Docs layout wrapper, per-track page tree projection |
@@ -128,7 +131,12 @@ app icon changes.
   by appending `.md` to any docs URL.
 - **MCP server**: `POST /api/mcp` exposes docs search and page reading to AI
   agents (see `src/app/api/mcp/route.ts`).
-- **Open Graph images**: generated for the landing page
+- **Announcement banner** at the top of every page (dismissible, links to the
+  latest GitHub pre-release).
+- **Open in AI** action on every docs page: hands the current page URL to
+  ChatGPT, Claude, or Cursor; the native View menu also includes Scira AI.
+- **Open Graph images**: custom Kiln-branded cards rendered with Takumi and
+  the real app icon colours for the landing/changelog
   (`src/app/opengraph-image.tsx`) and every docs page
   (`src/app/og/docs/[...slug]/route.tsx`).
 - **Edit on GitHub / View as Markdown** actions on every page, pointing at
@@ -140,7 +148,10 @@ app icon changes.
   changelog data and timeline component. Its data is local rather than fetched
   through `@fumadocs/changelog/github` because the Kiln repository is private
   and builds should not depend on network access or a token.
-- `@base-ui/react` powers the docs track dropdown popover.
+- `@base-ui/react` powers the docs track dropdown, Open in AI, and page option
+  popovers.
+- `takumi-js` renders the custom Open Graph images (native bindings, kept in
+  `serverExternalPackages` in `next.config.mjs`).
 - `mermaid` renders the architecture and state-file diagrams on the client.
 - `zod` is not imported directly, but it is the schema peer required by
   Fumadocs (`fumadocs-core/source/schema`) at runtime and a dependency of the
