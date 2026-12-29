@@ -23,22 +23,22 @@ The items on this page are **not shipped features**. They describe Kiln's limits
 - **Docker requires QEMU from Homebrew.** The Docker VM and Linux machines expect `qemu-system-aarch64` and `qemu-img` under `/opt/homebrew/bin/`.
 - **Docker bind mounts are read-only by default.** Live read-write access is limited to at most eight configured roots and requires a VM restart to change.
 - **Docker Compose staging limits.** Projects over 2 GiB, projects that are the home directory (or contain it), and Compose files referencing remaining Mac-only paths are refused. `up` is always detached and only a small flag allow-list is supported.
-- **Apple Compose is a strict subset.** Only `config`, `up`, `ps`, `stop`, and `down`; image-based services only; no `build`, `deploy`, `profiles`, `secrets`, `configs`, or Compose watch. Unsupported keys are errors.
-- **No separate credential vault.** Kiln can run registry login/logout on both runtimes and passes the password on stdin without saving it; each runtime keeps credentials in its own credential store. Kiln does not inject credentials into builds or Compose.
+- **Apple Compose is a subset.** `config`, `up`, `ps`, `stop`, and `down`; supports `image:` and `build:` (`context`, optional `dockerfile`). `deploy`, `profiles`, `secrets`, `configs`, and Compose watch are not supported yet. Unsupported keys are errors.
+- **Keychain credential vault.** Kiln includes `CredentialVault` (macOS Keychain under `com.kiln.registry`) and can run registry login/logout on both runtimes, passing passwords on stdin without saving plaintext. Each runtime still keeps its own credential store, and Kiln does not inject credentials into builds or Compose.
 
 ### Docker VM–only features
 
 - **Kubernetes** runs opt-in single-node k3s inside the Docker VM only. It does not auto-start with the VM, needs at least 4 GiB free and swap off, and currently pins `v1.37.4+k3s1`.
 - **Checkpoints** require Docker experimental mode and CRIU in the guest. Existing VMs must enable support once while no containers are running. CRIU has workload compatibility limits, and there is no checkpoint delete action exposed by the engine (use the Docker CLI bridge).
 - **Volume export/import, container import, socket/context, and the guest shell** are Docker-only. Per-type prune, full prune, build-cache prune, Trim Disk, Clean Share Cache, Commit to Image, registry login/logout, and tag/push work on both runtimes. Apple Trim Disk requires Apple Container CLI 1.4.1+ and Commit to Image requires 1.6.0+; older CLIs return an explicit upgrade error.
-- **Pause/unpause, rename, live resource limits, and network connect/disconnect** are Docker-only because Apple Container exposes no corresponding CLI or API; per-container CPU/memory presets on launch are Apple-only. The app controls Start/Stop Kubernetes and kubeconfig only — installing and uninstalling k3s are engine commands (`k8s-enable`, `k8s-disable`).
+- **Pause/unpause, rename, live resource limits, and network connect/disconnect** are Docker-only because Apple Container exposes no corresponding CLI or API; per-container CPU/memory presets on launch are Apple-only. The Kubernetes status bar supports Install (`k8s-enable`), Start (`k8s-start`), Uninstall (`k8s-disable`), and kubeconfig directly in the app.
 - **Apple read-write shares are per launch.** The New Container sheet can mount one host folder read-write at `/workspace` after a destructive confirmation naming the folder; host validation rejects `$HOME`, its parents, `~/.kiln`, runtime mount targets, and sensitive key directories for read-write. Docker instead configures persistent read-write roots in Settings.
 - **`copy` between host and container** is Apple-only. On Docker the equivalent needs the socket bridge or container export/import.
 
 ### Local domains, UI, and state
 
-- **Local domains are loopback-only and opt-in.** HTTPS uses port 18443 and DNS uses 15353; only the HTTP port is configurable. Only running containers that publish a port get a hostname. Installing the resolver and trusting the CA requires administrator approval.
-- **Inventory cache lifetime is compiled in** at 20 seconds and is shown read-only in Settings.
+- **Local domains are loopback-only and opt-in, with auto-start on launch.** HTTPS uses port 18443 and DNS uses 15353; only the HTTP port is configurable. When enabled in Settings, `DomainsProxy` starts automatically when Kiln launches. Only running containers that publish a port get a hostname. Installing the resolver and trusting the CA requires administrator approval.
+- **Inventory cache lifetime is compiled in** at 45 seconds (capacity 32) and is shown read-only in Settings.
 - **No SwiftUI UI-automation tests.** The Swift test programs cover models and state presenters; layout and accessibility are verified manually.
 - **Runtime behaviour is only covered by opt-in end-to-end scripts**, because CI runners have no Apple Container runtime.
 - **Docker guest image trust.** `provision.sh` verifies the Ubuntu cloud image against a checksum from the same origin; the Linux machines provider pins a dated image and digest instead.
