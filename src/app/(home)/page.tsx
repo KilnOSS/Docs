@@ -16,7 +16,6 @@ import { appName, links } from '@/lib/shared';
 const stats = [
   ['Platform', 'Apple Silicon'],
   ['macOS', '14 or later'],
-  ['Engine', 'Rust (on-demand)'],
   ['License', 'GPL-3.0'],
 ];
 
