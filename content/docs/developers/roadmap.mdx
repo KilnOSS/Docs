@@ -14,7 +14,7 @@ The items on this page are **not shipped features**. They describe Kiln's limits
 
 - **Apple Silicon only.** No x86 emulation, Rosetta containers, or multi-architecture builds. Builds pin `linux/arm64`.
 - **macOS 14+.** The app is built with `swiftc` against the macOS 14 SDK and uses `@Observable` and modern SwiftUI APIs.
-- **Pre-release, not notarized by default.** Distribution builds are ad hoc or locally signed unless a Developer ID and notary profile are configured. There is no silent or automatic update installation.
+- **Pre-release, not notarized by default.** Distribution builds are ad hoc or locally signed unless a Developer ID and notary profile are configured. Kiln checks for updates on launch (with release-notes preview and a Download link), while silent in-place installation waits for Developer ID signing and notarization.
 - **No Go, Electron, or browser-server component.** Intentionally native: SwiftUI + AppKit, Rust engine.
 
 ### Providers
@@ -23,7 +23,7 @@ The items on this page are **not shipped features**. They describe Kiln's limits
 - **Docker requires QEMU from Homebrew.** The Docker VM and Linux machines expect `qemu-system-aarch64` and `qemu-img` under `/opt/homebrew/bin/`.
 - **Docker bind mounts are read-only by default.** Live read-write access is limited to at most eight configured roots and requires a VM restart to change.
 - **Docker Compose staging limits.** Projects over 2 GiB, projects that are the home directory (or contain it), and Compose files referencing remaining Mac-only paths are refused. `up` is always detached and only a small flag allow-list is supported.
-- **Apple Compose is a subset.** `config`, `up`, `ps`, `stop`, and `down`; supports `image:` and `build:` (`context`, optional `dockerfile`). `deploy`, `profiles`, `secrets`, `configs`, and Compose watch are not supported yet. Unsupported keys are errors.
+- **Apple Compose is a subset.** `config`, `up`, `ps`, `stop`, and `down`; supports `image:` and `build:` (`context`, optional `dockerfile`). `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch` are accepted for compatibility so real-world Compose files parse cleanly (Apple Container still runs a single instance per service with its own defaults).
 - **Keychain credential vault.** Kiln includes `CredentialVault` (macOS Keychain under `com.kiln.registry`) and can run registry login/logout on both runtimes, passing passwords on stdin without saving plaintext. Each runtime still keeps its own credential store, and Kiln does not inject credentials into builds or Compose.
 
 ### Docker VM–only features
