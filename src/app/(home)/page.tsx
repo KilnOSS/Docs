@@ -167,14 +167,17 @@ export default function HomePage() {
               GitHub
             </a>
           </div>
+        </div>
 
-          <div className="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-fd-border/70 pt-6">
-            {stats.map(([label, value]) => (
-              <div key={label} className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-fd-muted-foreground">{label}</span>
-                <span className="font-medium text-fd-foreground">{value}</span>
-              </div>
-            ))}
+        {/* Full-width Fact Strip */}
+        <div className="mb-12 border-y border-fd-border bg-fd-card/30">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-5 font-mono text-[11px] uppercase tracking-wider text-fd-muted-foreground">
+            <span>Apple Silicon</span>
+            <span>macOS 14+</span>
+            <span>Apple Container</span>
+            <span>Docker VM · k3s</span>
+            <span>No Daemon</span>
+            <span>GPL-3.0</span>
           </div>
         </div>
 
@@ -203,41 +206,42 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Feature Bento */}
+      {/* Editorial Feature List */}
       <section className="border-b border-fd-border">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="max-w-2xl">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-fd-primary">
-              Built for speed
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Small surface. Complete workflow.
+          <div className="max-w-xl">
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              Built for people who live in the terminal.
             </h2>
             <p className="mt-3 text-sm leading-6 text-fd-muted-foreground sm:text-base">
-              No Electron. No always-on daemon. Everything runs in a native macOS window backed by
-              a single, focused Rust binary.
+              Clean defaults, honest errors, and full control over what runs on your machine.
             </p>
           </div>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <article
-                  key={feature.title}
-                  className="group rounded-xl border border-fd-border bg-fd-card/60 p-6 transition-colors hover:border-fd-primary/40 hover:bg-fd-card"
-                >
-                  <div className="flex size-9 items-center justify-center rounded-lg border border-fd-border bg-fd-background text-fd-primary">
-                    <Icon className="size-4" />
-                  </div>
-                  <h3 className="mt-4 font-semibold tracking-tight">{feature.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-fd-muted-foreground">{feature.body}</p>
-                </article>
-              );
-            })}
+          <div className="mt-12 divide-y divide-fd-border border-y border-fd-border">
+            {[
+              ['01', 'Direct Apple Container control', 'Runs /usr/local/bin/container natively on your Mac with zero VM startup. Create, inspect, prune, trim disk, and commit images from one window.', 'Default runtime'],
+              ['02', 'Isolated Docker VM & k3s on demand', 'When you need Docker Engine, full Compose, CRIU checkpoints, or single-node Kubernetes, spin up the Ubuntu 24.04 ARM64 VM with virtio-balloon memory return.', 'Optional runtime'],
+              ['03', 'Compose with real-world compatibility', 'Supports image: and build: (context + Dockerfile) on Apple Container, and accepts profiles, deploy, secrets, configs, logging, and watch keys cleanly.', 'Engine v0.3'],
+              ['04', 'Always-on local domains', 'Loopback-only <name>.kiln.local HTTP/HTTPS proxy and DNS responder with optional auto-start on launch and a locally generated CA.', '127.0.0.1 only'],
+              ['05', 'Debug shell & Keychain vault', 'Attach an ephemeral alpine toolbox to distroless containers via --network/--pid sharing, and keep registry logins in macOS Keychain.', 'Security.framework'],
+              ['06', 'Zero background daemon', 'Every action runs through a single on-demand Rust binary that exits when done. No Electron shell, no hidden agent chewing RAM.', '45s smart cache'],
+            ].map(([index, title, detail, meta]) => (
+              <div
+                key={index}
+                className="grid gap-4 py-6 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-baseline"
+              >
+                <span className="font-mono text-xs text-fd-primary">{index}</span>
+                <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+                <p className="text-sm leading-6 text-fd-muted-foreground">{detail}</p>
+                <span className="font-mono text-[11px] text-fd-muted-foreground md:text-right">
+                  {meta}
+                </span>
+              </div>
+            ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-fd-border pt-6 text-xs text-fd-muted-foreground">
+          <div className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs text-fd-muted-foreground">
             <span className="mr-1 font-medium text-fd-foreground">Also included:</span>
             {workspaceLinks.map((item) => (
               <Link
