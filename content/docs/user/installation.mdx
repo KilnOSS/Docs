@@ -24,7 +24,7 @@ Kiln runs on Apple Silicon Macs only. You can download a pre-release build from 
 
 ## Install a pre-release build
 
-Kiln publishes pre-release developer builds on the [GitHub releases page](https://github.com/ranveersoni98/Kiln/releases). Tagged releases (`v*`) attach a ZIP, a DMG, and a `.sha256` checksum file.
+Kiln publishes pre-release developer builds on the [GitHub releases page](https://github.com/ranveersoni98/Kiln/releases). Tagged releases (`v*`) attach a ZIP and a DMG.
 
 <Steps>
 <Step>
@@ -36,22 +36,11 @@ Open [github.com/ranveersoni98/Kiln/releases](https://github.com/ranveersoni98/K
 </Step>
 <Step>
 
-### Check the checksum
-
-Print the archive's SHA-256 and compare it with the `.sha256` asset from the same release before you move it to Applications:
-
-```sh title="Terminal"
-shasum -a 256 Kiln.zip
-```
-
-</Step>
-<Step>
-
 ### Move Kiln to Applications and open it
 
 Unzip `Kiln.zip` (or mount the DMG), drag `Kiln.app` into Applications, and open it.
 
-The builds aren't notarized, so macOS may block the first launch. After checking the checksum, approve the app in **System Settings → Privacy & Security → Open Anyway**.
+The builds aren't notarized, so macOS may block the first launch. Approve the app in **System Settings → Privacy & Security → Open Anyway**.
 
 </Step>
 <Step>
