@@ -15,7 +15,7 @@ documentation sidebar tracks plus a project changelog:
 - **Project / Changelog** (`/changelog`, data in `src/lib/changelog.ts`) —
   release notes transcribed from Kiln's `CHANGELOG.md` and GitHub releases.
 
-The docs top navbar has a track dropdown that switches between these tracks and
+The sidebar has a track dropdown that switches between these tracks and
 swaps the sidebar tree to the selected track. The documentation overview lives
 at `/docs`.
 
@@ -50,13 +50,13 @@ Open <http://localhost:3000>.
 | `content/docs/{user,developers,reference}/` | Content and `meta.json` per track |
 | `src/app/(home)/` | Custom landing page |
 | `src/app/(home)/changelog/` | On-site changelog page |
-| `src/app/docs/layout.tsx` | Docs shell: tree, top navbar, track dropdown |
-| `src/app/docs/[[...slug]]/` | Docs page renderer (with per-page actions and OG images) |
+| `src/app/docs/layout.tsx` | Docs shell: per-track page tree projection |
+| `src/app/docs/[[...slug]]/` | Docs page renderer (with per-page actions, GitHub edit/last-updated footer, and OG images) |
 | `src/app/og/docs/[...slug]/` | Generated Open Graph images (real Kiln icon) |
 | `src/app/api/search/route.ts` | Search endpoint |
 | `src/app/api/mcp/route.ts` | MCP server for docs search and page reading |
 | `src/components/docs-shell.tsx` | Docs layout wrapper, per-track page tree projection |
-| `src/components/track-switcher.tsx` | Accessible track dropdown for the docs navbar |
+| `src/components/track-switcher.tsx` | Accessible track dropdown in the docs sidebar |
 | `src/components/changelog.tsx` | Timeline renderer with category and status tags |
 | `src/components/` | MDX components (cards, steps, tabs, code blocks, logo, …) |
 | `src/lib/shared.ts` | Site branding, navigation links, and Git repository config |
@@ -115,7 +115,7 @@ app icon changes.
 
 - **Three root sidebar tracks** with grouped sections (`meta.json` separators)
   and a Lucide icon on every page, section, and folder.
-- **Track dropdown** in the docs top navbar (desktop and mobile) that swaps the
+- **Track dropdown** in the docs sidebar (desktop and mobile) that swaps the
   sidebar page tree with the selected track.
 - **On-site changelog** at `/changelog` with a timeline, status tags, and
   category badges (Added, Changed, Fixed, Removed, Security).
