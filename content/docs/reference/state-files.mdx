@@ -33,7 +33,7 @@ flowchart LR
 ```
 
 <Callout type="info" title="Files that come and go">
-  `qmp.sock`, `vm.pid`, sockets under `ssh/`, `docker.sock`, `api.pid`, and machine PIDs exist only while the related process is alive. `disk.qcow2` and `ubuntu.img` (and machine disks) are never deleted automatically by Kiln.
+  `qmp.sock`, `vm.pid`, sockets under `ssh/`, `docker.sock`, `api.pid`, and machine PIDs exist only while the related process is alive. `kernel-install.log` is rewritten when Kiln starts a missing Apple Container default-kernel download, and `kernel-install.pid` may remain after that installer exits; Kiln ignores it unless the live PID still belongs to a `container` process. `disk.qcow2` and `ubuntu.img` (and machine disks) are never deleted automatically by Kiln.
 
   `clean-shares` clears only `shares/`; `trim` only discards free blocks inside the guest filesystem.
 </Callout>
@@ -47,6 +47,7 @@ flowchart LR
 | `forwards.json` | Engine (`providers/forward.rs`) | `0600`, rewritten atomically. Rows without a valid container, port, or protocol are dropped on load, so a corrupt file degrades to no forwards. |
 | `docker.sock` / `d.sock` | Engine (`providers/socket.rs`) | `0600`, inside `0700` `~/.kiln`. Falls back to `d.sock` when the full `docker.sock` path would exceed the 104-byte Unix socket limit. `docker.sock.pid` is verified before stopping. |
 | `shares/` | Engine (`providers/share.rs`) | Content-addressed staged copies (`0700` directories, `0600` files). Never rewritten in place; a changed source gets a new ID. `clean-shares` removes entries and reports bytes reclaimed. |
+| `kernel-install.pid`, `kernel-install.log` | Engine (`providers/apple.rs`) | Written only when Apple Container's default kernel is missing on `boot`. The detached `container system kernel set --recommended --force` process records its PID and download output here; a stale PID is ignored unless the live process is `container`. |
 | `domains/` | App (`LocalDomains.swift`) | Created only by the explicit **Install** action, which generates the local CA and leaf certificate; the HTTPS listener only starts once that certificate exists. Keys and `leaf.p12` are `0600`; the directory is re-asserted `0700`. Uninstall removes this directory. |
 | `compose/<project>.json` | Engine (`providers/apple_compose/state.rs`) | `0600`, written via temp file + rename. Records the project's config hash, networks, volumes, and containers (status, health, stop grace) that Kiln created. `down` deletes only these. |
 | `k8s/…` | Engine (`providers/k8s.rs`) | `kubeconfig` and state are written atomically with owner-only permissions. `kubeconfig` is never copied to `~/.kube/config`. Disabling Kubernetes removes the state files and forwards directory; the user's kubeconfig is never touched. |

@@ -47,7 +47,7 @@ Check the release notes for the signing status. Builds that aren't notarized may
 
 ### Start a runtime
 
-On first launch, the sidebar starts on Containers with **Apple Container** selected. If the runtime card at the bottom left says it isn't running, open the **Runtime Actions** menu (`⋯`) and choose **Start Runtime**.
+On first launch, the sidebar starts on Containers with **Apple Container** selected. Kiln starts Apple Container automatically and reloads the list when it is ready, so there is no **Start runtime** prompt to click through. On first use, Apple's default kernel downloads in the background (progress is written to `~/.kiln/kernel-install.log`); containers can run once it finishes. If you stop the runtime later, the **Runtime Actions** menu (`⋯`) shows **Start Runtime** only while it is stopped, and **Stop Runtime…** only while it is connected.
 
 If you want Docker features, switch the runtime picker to **Kiln Docker VM** and choose **Start Runtime**. The first boot downloads and sets up the Ubuntu VM, which takes several minutes. See [Kiln Docker VM](/docs/user/docker-vm) before you start it.
 

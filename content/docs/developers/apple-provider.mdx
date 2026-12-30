@@ -16,7 +16,7 @@ Apple Container is the default provider. The engine drives Apple's CLI directly 
 | --- | --- |
 | `containers` | `ls -a --format json` |
 | `images` / `networks` / `volumes` | `image ls`, `network ls`, `volume ls` with `--format json` |
-| `boot` | probe `system status`; if not running, `system start --enable-kernel-install` |
+| `boot` | probe `system status`; if not running, `system start --disable-kernel-install`; if the default kernel is missing, spawn detached `system kernel set --recommended --force` logging to `~/.kiln/kernel-install.log` |
 | `shutdown` | `system stop` |
 | `pull`, `tag`, `push` | `image pull`, `image tag`, `image push` |
 | `delete <kind> <id>` | `delete`, `image delete`, `network delete`, or `volume delete` — never forced |
@@ -32,7 +32,7 @@ Apple Container is the default provider. The engine drives Apple's CLI directly 
 | `clean-shares` | host-only: removes Kiln's staged Compose entries under `~/.kiln/shares` |
 | `commit` | probes `commit --help` (CLI ≥ 1.6.0), then `commit <id> <reference>` |
 
-The boot path probes `system status` first because starting an already-running runtime re-registers launchd services and pays several XPC round trips. A missing or stopped runtime returns a readable error rather than falling through.
+The boot path probes `system status` first because starting an already-running runtime re-registers launchd services and pays several XPC round trips. The kernel download (hundreds of megabytes) is deliberately detached from `boot` so app launch stays responsive; the app calls `boot` automatically when the Apple provider becomes active and shows a loading state until the refreshed listing succeeds. A missing or stopped runtime returns a readable error rather than falling through.
 
 ## Launch options
 

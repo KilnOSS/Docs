@@ -62,7 +62,7 @@ For reply envelopes, limits, error codes, streaming frames, and PTY frames see [
 
 | Action | Arguments | Behaviour |
 | --- | --- | --- |
-| `boot` | none | **Apple:** probes `container system status`; if already running returns `Apple Container runtime is already running`, otherwise runs `container system start --enable-kernel-install`. **Docker:** starts the VM (downloads and verifies the Ubuntu image on first run, reconciles the forward ledger if already running). |
+| `boot` | none | **Apple:** probes `container system status`; if already running returns `Apple Container runtime is already running`, otherwise runs `container system start --disable-kernel-install` so startup never waits on a large download. If the default kernel is missing, spawns a detached `container system kernel set --recommended --force` (`~/.kiln/kernel-install.pid`, log at `~/.kiln/kernel-install.log`) and reports that the download is in progress; `--force` repairs an earlier interrupted install whose kernel file exists without a configured default symlink. **Docker:** starts the VM (downloads and verifies the Ubuntu image on first run, reconciles the forward ledger if already running). |
 | `shutdown` | none | **Apple:** `container system stop`. **Docker:** stops the API-socket tunnel and Kubernetes tunnels first, then `sudo -n systemctl poweroff` in the guest. |
 | `start` | `<id>` | Starts a container (`start <id>` on both). On Docker, re-activates any host-side forwards recorded for that container after the start succeeds. |
 | `stop` | `<id> [timeout]` | Stops with an optional grace period (`0–300` seconds, also `--time`/`-t`). On Docker, deactivates the container's host-side forwards after a successful stop (the ledger entries remain for a later start). |

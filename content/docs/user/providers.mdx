@@ -35,7 +35,7 @@ What you can do on Apple Container:
 - Per-type prune, **Unused Resources…** cleanup (stopped containers, unused images, networks and anonymous volumes), **Build Cache…** (deletes the shared builder container; recreated on the next build), **Trim Disk** (requires Apple Container 1.4.1+), and **Clean Share Cache**.
 - **Commit to Image…** from a container row (requires Apple Container 1.6.0+).
 
-Start or stop the runtime from the sidebar runtime menu (`⋯` → **Start Runtime** / **Stop Runtime**).
+Kiln starts Apple Container automatically at launch and reloads the list once it is ready. On first use, Apple's default kernel (a few hundred megabytes) downloads in the background without blocking the app; progress is logged to `~/.kiln/kernel-install.log`. Use the sidebar runtime menu (`⋯`) to stop a connected runtime (**Stop Runtime…**) or start a stopped one (**Start Runtime**); only the action that applies to the current state is shown.
 
 ## Kiln Docker VM (optional)
 

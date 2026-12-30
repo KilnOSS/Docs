@@ -16,7 +16,7 @@ The category tells you whether to fix state, correct your input, or read the und
 
 <Accordions>
 <Accordion title="The runtime shows an error or won't list resources">
-  Check that the runtime is actually running, not just installed. Start Apple Container from the sidebar runtime menu (`⋯` → **Start Runtime**) or with `kiln-engine apple boot`; start the Docker VM from **Runtime Actions → Start Runtime**.
+  Check that the runtime is actually running, not just installed. Apple Container starts automatically when Kiln launches; if it was stopped, start it from the sidebar runtime menu (`⋯` → **Start Runtime**) or with `kiln-engine apple boot`. On first use the default kernel downloads in the background to `~/.kiln/kernel-install.log`; until it finishes, container launches report that no default kernel is configured. Start the Docker VM from **Runtime Actions → Start Runtime**.
 
   The runtimes never fall back to each other, so an Apple failure never means "try Docker" automatically.
 </Accordion>

@@ -37,7 +37,7 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 `Workspace` is the single source of truth for the main window:
 
 - **Pages** — Containers, Images, Volumes, Networks, Machines, Pods, and Services, each with its own inventory key and table configuration.
-- **Runtime selection** — Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations, and never starts a runtime implicitly.
+- **Runtime selection** — Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations. When the Apple provider is active, `Workspace.prepareRuntime()` calls `boot` automatically (showing a loading state instead of the error view) and reloads the listing; the Docker VM is still started only on explicit request, and the two runtimes never fall back to each other.
 - **Mutations** — Actions return a result that invalidates the affected inventory and refreshes the visible page. Long-running actions show progress and can be cancelled where the underlying process allows.
 - **Batch operations** — `ContainerBatch` encodes the rule that batch start/stop/restart is only allowed when every selected container is already in the matching state; mixed selections are rejected with an explanation rather than partially applied.
 - **Sheets** — New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state. Running Docker containers also expose a **Debug shell…** sheet backed by the `debug-shell` PTY action.
