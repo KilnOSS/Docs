@@ -52,6 +52,8 @@ If the full Docker need not run as root, `docker-prefix` caches whether `sudo -n
 
 Guest command arguments are single-quoted into one remote command string with `push_quoted` (POSIX `'…'"'"'…'` splicing). Guest helper scripts (k3s, checkpoint, compose mounts) are passed as stdin or fixed text so user values never become shell words.
 
+Interactive sessions use an SSH TTY: `guest-shell` enters the Ubuntu guest, `exec -it`/`exec-shell` run inside a container, and `debug-shell <id>` validates the container ID against `[A-Za-z0-9._-]+` and runs `docker run --rm -it --network container:<id> --pid container:<id> alpine:3.21 sh` in the guest over a PTY. The debug shell is an ephemeral toolbox that shares the target container's network and PID namespaces.
+
 ## Port forwarding
 
 QEMU's slirp netdev owns host listeners, so the engine adds and removes forwards through the QMP monitor on `net0`:
@@ -90,6 +92,7 @@ Two mechanisms, both rooted in `~/.kiln/shares`:
 - `socket` starts one detached `ssh -N -L <socket>:<guest socket>` forward to `/var/run/docker.sock` in the guest, using a Unix-domain listen socket. If the full path would exceed macOS's 104-byte `sockaddr_un.sun_path`, it falls back to `~/.kiln/d.sock`. The socket lives in `~/.kiln` (0700) with owner-only permissions.
 - `socket-stop` signals only the PID recorded in `docker.sock.pid` after verifying it belongs to the tunnel; `docker.sock.log` captures tunnel diagnostics. There is no TCP listener — the filesystem socket permission is the authentication. Access to the socket is root-equivalent **inside the guest**.
 - `context` runs `docker context create kiln --description "Kiln Docker VM" --docker host=unix://<home>/.kiln/docker.sock` on the Mac. If a context named `kiln` already exists with a different endpoint, Kiln leaves it unchanged and returns an error. It never switches the active context.
+- The app's **Settings → Docker VM** toggle (`kiln.dockerSocket.autoStart`, off by default) invokes the socket start action when Kiln launches; the VM must already be running for the tunnel to connect. Manual control is via **Runtime Actions → Start/Stop Docker Socket** (the `socket`/`socket-stop` actions).
 - Shutting down the VM stops the socket tunnel and Kubernetes forwards first so no listener points at a dead guest.
 
 ## Kubernetes
@@ -101,7 +104,7 @@ Two mechanisms, both rooted in `~/.kiln/shares`:
 - **API tunnel** — the API server listens on guest port 6443. Kiln's own SSH tunnel listens on `127.0.0.1:6445` and the kubeconfig is rewritten to `https://127.0.0.1:6445`, with context name `kiln-docker`. State and tunnel metadata live in `~/.kiln/k8s` (`state.json`, `kubeconfig`, `api.pid`, `api.log`, `forwards/`). The user's `~/.kube/config` is never read or modified.
 - **Inventories** — `pods` and `services` run kubectl inside the guest (or through the helper), normalize into rows, cap at 500 items, and accept `--namespace`/`--all-namespaces`. `pod-logs` supports `--container`, `--lines`, `--timestamps`, and `--previous`.
 - **Port forwards** — `k8s-forward-start <namespace> <target> <localPort> <remotePort>` validates local ports in 1024–65535 excluding 6445 and 55229, checks the local bind, starts a loopback SSH forward, and records metadata with its pidfile under `k8s/forwards`. `k8s-forward-stop <localPort>` stops only the recorded forward and refuses if it does not match.
-- **Disable** — stops forwards and the API tunnel, removes the unit/binary and (with `--delete-data`) cluster data; reports exactly what was removed. Errors use stable `timeout:`, `unauthorized:`, `unsupported:`, `not-running:`, and `conflict:` prefixes that map directly to error codes.
+- **Disable** — accepts no arguments or `--delete-data`; stops forwards and the API tunnel, removes the unit/binary and (with `--delete-data`) cluster data, and reports exactly what was removed. Errors use stable `timeout:`, `unauthorized:`, `unsupported:`, `not-running:`, and `conflict:` prefixes that map directly to error codes. The app's Pods/Services status strip exposes **Install Kubernetes**, **Start Kubernetes**, **Uninstall…**, and **Kubeconfig…**; `k8s-enable`/`k8s-disable` remain the CLI equivalents.
 
 ## Checkpoints
 

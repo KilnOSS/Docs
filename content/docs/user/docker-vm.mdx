@@ -67,7 +67,9 @@ Open **Settings → Docker VM** (`⌘,`) to change how much of your Mac the VM c
   height={592}
 />
 
-Click **Save**, then stop and restart the VM for the new values to apply. Changing resources never resizes a running guest. If you enter an out-of-range or non-numeric value, the engine ignores that field and falls back to 2 CPUs and 2048 MiB.
+Click **Auto (Recommended)** to fill in half the host's CPU cores (at least 2, up to 8) and a quarter of the host's memory rounded down to a 512 MiB step (at least 2048 MiB, up to 8192 MiB). Click **Save**, then stop and restart the VM for the new values to apply. Changing resources never resizes a running guest. If you enter an out-of-range or non-numeric value, the engine ignores that field and falls back to 2 CPUs and 2048 MiB.
+
+**Settings → Docker VM** also has an **Auto-start Docker API socket on launch (~/.kiln/docker.sock)** toggle. It is off by default; when enabled, Kiln runs the socket start action at launch (the Docker VM must already be running). See [Docker API socket and the `kiln` context](#docker-api-socket-and-the-kiln-context).
 
 Per-container CPU and memory presets are an Apple Container feature. Docker containers use the VM's guest defaults, so size the VM instead of individual containers.
 
@@ -109,7 +111,7 @@ You can point your installed Docker CLI, Compose, and Buildx at the Docker VM wi
 
 With the Docker VM running, open **Runtime Actions** and choose **Start Docker Socket**. Kiln opens an SSH tunnel from `~/.kiln/docker.sock` (inside your owner-only `~/.kiln` directory) to `/var/run/docker.sock` in the guest.
 
-Choose **Stop Docker Socket** to close it, or stop the VM (which closes the tunnel first).
+Choose **Stop Docker Socket** to close it, or stop the VM (which closes the tunnel first). To start the socket automatically whenever Kiln launches, turn on **Settings → Docker VM → Auto-start Docker API socket on launch**. It is off by default.
 
 </Step>
 <Step>
@@ -140,7 +142,7 @@ docker ps
 </Steps>
 
 <Callout type="warn" title="The socket grants full Docker control">
-  Anyone who can access `~/.kiln/docker.sock` has Docker-daemon-level control inside the guest. The socket is opt-in, owned by your user, and never started automatically.
+  Anyone who can access `~/.kiln/docker.sock` has Docker-daemon-level control inside the guest. The socket is opt-in, owned by your user, and off by default; it starts only when you choose **Start Docker Socket** or enable the launch auto-start toggle in Settings.
 </Callout>
 
 ## Inspecting the guest

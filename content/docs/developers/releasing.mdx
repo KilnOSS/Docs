@@ -6,13 +6,13 @@ icon: Tag
 
 import { CircleCheck, Package, Tag } from 'lucide-react';
 
-Kiln currently publishes **pre-release developer builds** only. There is no auto-update channel: the app's update check runs only when you choose **Check for Updates…** and simply opens the GitHub releases page.
+Kiln currently publishes **pre-release developer builds** only. There is no auto-update channel: when **Check for updates automatically on launch** is enabled (the default), the app queries GitHub's latest-release API once at launch and shows an alert with the release notes and **Download**/**Later** if a newer version exists; **Check for Updates…** (`⇧⌘U`) runs the same check on demand. Kiln never downloads or installs an update itself.
 
 ## Version numbers
 
 | Place | Current value | Notes |
 | --- | --- | --- |
-| `app/Info.plist` | `CFBundleShortVersionString` `0.2.0`, `CFBundleVersion` `4` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
+| `app/Info.plist` | `CFBundleShortVersionString` `0.2.3`, `CFBundleVersion` `7` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
 | `engine/Cargo.toml` | `kiln-engine` `0.3.0` | Engine crate version, versioned independently of the app bundle. |
 | `CHANGELOG.md` | Keep a Changelog, `0.x` pre-release | Document notable changes under `Unreleased` and move them on release. |
 
@@ -41,7 +41,9 @@ codesign --verify --deep --strict .build/Kiln.app
 | Artefact | How it is made |
 | --- | --- |
 | `Kiln-<version>.zip` + `.sha256` | `ditto -c -k --keepParent .build/Kiln.app`; SHA-256 via `shasum -a 256`. |
-| `Kiln-<version>.dmg` + `.sha256` | `hdiutil create -format UDZO` containing `Kiln.app` and an `/Applications` symlink; signed with the first keychain signing identity (or ad hoc) and verified; SHA-256 recorded. |
+| `Kiln-<version>.dmg` + `.sha256` | Styled DMG with a generated background (uses `create-dmg` when installed, otherwise `hdiutil` plus a Finder layout fallback) containing `Kiln.app` and an `/Applications` symlink. Signed with the same identity preference and timestamp rule as `build.sh`, verified, and notarized/stapled when `KILN_NOTARY_PROFILE` is set; the `.sha256` is recorded after stapling. |
+
+With `KILN_NOTARY_PROFILE` set, `package.sh` refuses to run unless `.build/Kiln.app` is Developer ID signed and already stapled by `./build.sh`.
 
 </Step>
 <Step>
@@ -49,8 +51,8 @@ codesign --verify --deep --strict .build/Kiln.app
 ### Tag and push
 
 ```sh title="Publish a release"
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.3
+git push origin v0.2.3
 ```
 
 Any `v*` tag triggers the release workflow.
@@ -63,17 +65,20 @@ Any `v*` tag triggers the release workflow.
 `.github/workflows/release.yml` runs on `macos-latest` with `contents: write`:
 
 1. Install Rust stable and restore the Cargo cache.
-2. `./build.sh`
-3. `codesign --verify --deep --strict .build/Kiln.app`
-4. `./scripts/package.sh`
-5. `gh release create` with `--prerelease`, generated notes, and a note that the build is ad hoc or Apple Development signed and not notarized unless a Developer ID secret is configured. If the release already exists (workflow re-run), assets are uploaded with `--clobber` instead.
+2. If `MACOS_CERTIFICATE_P12` is set, import the Developer ID certificate into a temporary keychain (password from `MACOS_CERTIFICATE_PASSWORD`, temporary keychain password from `MACOS_KEYCHAIN_PASSWORD`) and add it to the keychain search list.
+3. If `NOTARY_APPLE_ID` is set, store a `kiln-notary` notarytool profile using `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, and `NOTARY_PASSWORD`.
+4. `./build.sh` with `KILN_SIGN_IDENTITY` from `MACOS_SIGN_IDENTITY` and `KILN_NOTARY_PROFILE=kiln-notary` when notary credentials are configured.
+5. `codesign --verify --deep --strict .build/Kiln.app`.
+6. Install `create-dmg` with Homebrew and run `./scripts/package.sh` with the same signing/notary environment.
+7. Delete the temporary signing keychain (runs even on failure).
+8. `gh release create` with `--prerelease`, generated notes, and a signing-status note: Developer ID signed, notarized and stapled; Developer ID signed but not notarized; or an ad hoc/Apple Development developer build. If the release already exists (workflow re-run), assets are uploaded with `--clobber` instead.
 
 </Step>
 <Step>
 
 ### Verify the published assets
 
-Check that the ZIP, DMG, and both `.sha256` files are attached and that the checksums match a fresh download. On another Mac, Gatekeeper will block an ad hoc/notarization-less build; verify the SHA-256 and approve it explicitly.
+Check that the ZIP, DMG, and both `.sha256` files are attached and that the checksums match a fresh download. On another Mac, a Developer ID signed and notarized build should pass Gatekeeper; an ad hoc or notarization-less build will be blocked, so verify the SHA-256 and approve it explicitly.
 
 </Step>
 </Steps>
@@ -89,7 +94,7 @@ Check that the ZIP, DMG, and both `.sha256` files are attached and that the chec
 
 It signs `kiln-engine` and `Kiln.app` with `--options runtime` (hardened runtime). Developer ID signatures receive a secure `--timestamp`; ad hoc/local signatures use `--timestamp=none`. It then verifies both with `codesign --verify --deep --strict`.
 
-`package.sh` signs the DMG with the first keychain signing identity (ad hoc if none) and verifies it. Re-signing after stapling invalidates a notarization ticket, so sign the DMG before notarizing it.
+`package.sh` signs the DMG with the same preference order as `build.sh` (`KILN_SIGN_IDENTITY`, then the first `Developer ID Application:` identity, then any identity, then ad hoc), adding `--timestamp` only for Developer ID identities, and verifies it. Re-signing after stapling invalidates a notarization ticket, so the DMG is signed first and its `.sha256` is written only after any notarization and stapling.
 
 ## Notarization
 
@@ -103,13 +108,16 @@ xcrun notarytool store-credentials "kiln-notary" \
 ```
 
 ```sh title="Notarize locally"
-KILN_NOTARY_PROFILE=kiln-notary ./build.sh          # app: submit, staple app, re-sign DMG
+KILN_NOTARY_PROFILE=kiln-notary ./build.sh          # app: submit, staple app
+KILN_NOTARY_PROFILE=kiln-notary ./scripts/package.sh # DMG: build, sign, submit, staple
+KILN_NOTARY_PROFILE=kiln-notary ./scripts/notarize.sh .build/Kiln.app
 KILN_NOTARY_PROFILE=kiln-notary ./scripts/notarize.sh .build/Kiln-<version>.dmg
 ```
 
 - `build.sh` calls `scripts/notarize.sh` only when `KILN_NOTARY_PROFILE` is set and the chosen identity is a Developer ID identity; it refuses to notarize with any other identity so misconfiguration fails loudly.
-- For a `.app`, `notarize.sh` submits a temporary ZIP, staples the `.app`, and re-signs the DMG afterwards. For a `.dmg`, it submits and staples the DMG directly.
-- The repository's release workflow does **not** configure notarization secrets today, so CI-produced artefacts are pre-release developer builds.
+- `notarize.sh` rejects a `.app` or `.dmg` that is not Developer ID signed. For a `.app`, it submits a temporary ZIP and then staples and validates the `.app`. For a `.dmg`, it runs `hdiutil verify`, submits and staples the DMG, and validates the staple. A `.zip` can be submitted but not stapled; the app inside should be stapled instead.
+- `package.sh` requires the `KILN_NOTARY_PROFILE` app from `build.sh` to be Developer ID signed and stapled; it signs the DMG, runs `notarize.sh` on the DMG, and only then writes the DMG checksum.
+- The release workflow configures signing from the `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_KEYCHAIN_PASSWORD`, and `MACOS_SIGN_IDENTITY` secrets, and notarization from `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, and `NOTARY_PASSWORD`. Without those secrets, CI-produced artefacts remain ad hoc or Apple Development signed and not notarized, as stated in the release notes.
 
 ## CI vs release
 
@@ -117,7 +125,7 @@ KILN_NOTARY_PROFILE=kiln-notary ./scripts/notarize.sh .build/Kiln-<version>.dmg
 | --- | --- | --- |
 | `ci.yml` | Push to `main`, pull requests | Rust fmt/test/clippy, `./build.sh`, signature verify, the three Swift test programs, and uploads `Kiln.zip` as the `Kiln-app` artifact. |
 | `engine.yml` | Changes under `engine/**` | Suffix-free Rust check: fmt, `cargo build --locked --all-targets`, tests, clippy. |
-| `release.yml` | Tags matching `v*` | Build, verify, package, and create/update a prerelease with ZIP, DMG, and checksums. |
+| `release.yml` | Tags matching `v*` | Optionally import Developer ID/notary credentials, build, verify, package, and create/update a prerelease with ZIP, DMG, and checksums. |
 
 <Callout type="warn" title="Before announcing a release">
   A build that is not Developer ID signed and notarized will be blocked by Gatekeeper on other Macs. Say so plainly in the release notes and include the SHA-256 files, as the current workflow does.

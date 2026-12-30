@@ -50,10 +50,10 @@ Docker-only features in Kiln:
 - Pause/unpause, rename, and live CPU/memory limits on containers.
 - Connecting and disconnecting containers on a network from the Networks row menu.
 - Docker-specific cleanup: `docker system prune -af --volumes`, `docker builder prune -af`, and VM disk trim (`fstrim`).
-- The opt-in Docker API socket at `~/.kiln/docker.sock` and a `kiln` Docker context that never replaces your active context.
+- The opt-in Docker API socket at `~/.kiln/docker.sock` and a `kiln` Docker context that never replaces your active context. The socket is off by default; Settings can auto-start it on launch.
 - Live read-write file shares into the guest configured as persistent roots (up to eight folders). Apple Container instead grants read-write per container at launch.
-- Single-node Kubernetes (k3s), including Pods, Services, pod logs, kubeconfig, and port forwarding. Installing k3s itself is an engine command (`kiln-engine docker k8s-enable`); the app has **Start Kubernetes**, **Stop Kubernetes**, and **Kubeconfig…**.
-- A guest shell into the Linux VM itself.
+- Single-node Kubernetes (k3s), including Pods, Services, pod logs, kubeconfig, and port forwarding. The Pods and Services status strip can install (**Install Kubernetes**), start, uninstall (**Uninstall…**), and manage the kubeconfig; `Start/Stop Kubernetes` are also in **Runtime Actions**, and `kiln-engine docker k8s-enable` installs k3s from the CLI.
+- A guest shell into the Linux VM itself, and an ephemeral **Debug shell…** that shares a running container's network and PID namespaces.
 
 <Cards>
   <Card icon={<Container />} title="Docker VM guide" description="Boot, resources, live shares, socket, context, and CLI usage." href="/docs/user/docker-vm" />
@@ -74,6 +74,7 @@ They support cloning, portable export/import (`.kiln-machine`), offline disk sna
 | --- | --- | --- |
 | Containers, images, volumes, networks | Yes | Yes |
 | Logs (streaming), inspect any resource, interactive shell, one-shot exec | Yes | Yes |
+| Container debug shell (ephemeral toolbox sharing network/PID namespaces) | No | Yes |
 | Live resource usage / dashboard | Yes | Yes (plus health and restart count) |
 | Published ports on loopback | Yes | Yes (host-side forwarding) |
 | Per-container CPU and memory presets on launch | Yes | No (containers use the VM's guest defaults) |

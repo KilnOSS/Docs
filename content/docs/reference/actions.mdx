@@ -47,7 +47,7 @@ For reply envelopes, limits, error codes, streaming frames, and PTY frames see [
 | `commit` | ✓ (CLI 1.6.0+) | ✓ |
 | `network-connect`, `network-disconnect` | — | ✓ |
 | `exec`, `exec -it`, `exec-shell` | ✓ | ✓ |
-| `guest-shell`, `disk` (text) | — | ✓ |
+| `guest-shell`, `debug-shell`, `disk` (text) | — | ✓ |
 | `trim` | ✓ (CLI 1.4.1+) | ✓ |
 | `prune-resource` | ✓ | ✓ |
 | `prune`, `prune-build-cache`, `clean-shares` | ✓ | ✓ |
@@ -137,6 +137,7 @@ A structured wrapper around `container run -d`. Use empty strings for unused fie
 | `exec -it` | `<id> [command]` | Interactive PTY session (`sh`, or `sh -lc <command>` when given). Emits PTY frames and exits with the child's status; prints no JSON. Command must be non-blank, at most 8 KiB, with no NUL byte. |
 | `exec-shell` | `<id> [command]` | Explicit alias for the interactive form, with the same rules. |
 | `guest-shell` | none | **Docker only.** Opens an interactive TTY (`ssh -t`) into the Ubuntu guest itself for debugging Docker or the VM. Uses the PTY frame protocol. |
+| `debug-shell` | `<id>` | **Docker only.** Container ID must match `[A-Za-z0-9._-]+`. Opens a PTY session that runs `docker run --rm -it --network container:<id> --pid container:<id> alpine:3.21 sh` inside the guest: an ephemeral toolbox sharing the target container's network and PID namespaces. |
 
 ### Logs, stats, and dashboards
 
@@ -253,7 +254,7 @@ Supported verbs: `config`, `up`, `ps`, `stop`, `down`.
 
 | Rule | Detail |
 | --- | --- |
-| Model | Kiln parses a strict typed subset of Compose YAML. Top-level and service keys outside the subset are errors, not ignored. Images must be arm64-compatible; only TCP ports are supported; published ports must bind `127.0.0.1`; anonymous volumes are refused. |
+| Model | Kiln parses a strict typed subset of Compose YAML. Services need `image` or `build` (a scalar context path, or a mapping with `context` and optional `dockerfile`); `up` runs `container build` first for services with `build`. Top-level keys are `name`, `version`, `services`, `networks`, `volumes`, `secrets`, and `configs` (`secrets`/`configs` are validated as mappings and ignored). Service keys are `image`, `build`, `container_name`, `command`, `entrypoint`, `environment`, `env_file`, `ports`, `expose` (validated, ignored), `volumes`, `networks`, `depends_on` (`service_started`/`service_healthy`), `healthcheck`, `working_dir`, `user`, `labels`, `restart` (only `no` or empty), `cap_add`, `cap_drop`, `read_only`, `init`, `tmpfs`, `dns`, `stop_grace_period`, `platform` (only `linux/arm64` or `linux/arm64/v8`), plus the compatibility keys `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch`, which are accepted and ignored. Any other key is an error. Images must be arm64-compatible; only TCP ports are supported; published ports must bind `127.0.0.1`; anonymous volumes are refused. |
 | Project name | 1–63 characters, starts with an ASCII letter or digit, then ASCII letters, digits, `_`, `-`, or `.`; `.` and `..` are refused. |
 | File | Canonicalized and must be a regular file. `.env` beside the Compose file is loaded if it is a regular, non-symlink file; the process environment wins over `.env` for interpolation. |
 | Health gates | `up` waits for service health using the declared healthcheck, with a 600-second budget per service and a 900-second budget for the whole `up`. |

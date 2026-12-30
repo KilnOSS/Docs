@@ -28,14 +28,15 @@ The app does not require any environment variables to launch normally.
 | `ssh` | `/usr/bin/ssh` | Docker VM transport, socket tunnel, Kubernetes API tunnel and forwards. |
 | `openssl` | `/usr/bin/openssl` | Local domains CA and leaf certificates. |
 | `docker` | Via `PATH` | Only `docker context inspect/create` for the opt-in `kiln` context. |
-| `curl`, `hdiutil`, `makehybrid` | System tools | `provision.sh` downloads, packaging DMG creation, machine cloud-init seed creation. |
+| `curl`, `hdiutil`, `makehybrid`, `ditto`, `shasum`, `xcrun` | System tools | `provision.sh` downloads, DMG/zip packaging and hashing, code signing and notarization (`codesign`, `notarytool`, `stapler`, `actool`), machine cloud-init seed creation. |
+| `create-dmg` | Via `PATH` (optional) | `scripts/package.sh` uses it for a styled DMG when installed, otherwise falls back to `hdiutil` plus Finder layout. |
 
 ## Build and release
 
 | Variable | Read by | Purpose |
 | --- | --- | --- |
-| `KILN_SIGN_IDENTITY` | `build.sh` | Overrides signing identity selection. Without it, `build.sh` picks the first `Developer ID Application:` identity, then any identity, then ad hoc (`-`). |
-| `KILN_NOTARY_PROFILE` | `build.sh`, `scripts/notarize.sh` | Name of a stored `notarytool` keychain profile. When set with a Developer ID identity, `build.sh` notarizes the app; `notarize.sh` refuses non-Developer-ID signatures. Credentials are never passed on the command line. |
+| `KILN_SIGN_IDENTITY` | `build.sh`, `scripts/package.sh` | Overrides signing identity selection. Without it, `build.sh` picks the first `Developer ID Application:` identity, then any identity, then ad hoc (`-`). |
+| `KILN_NOTARY_PROFILE` | `build.sh`, `scripts/package.sh`, `scripts/notarize.sh` | Name of a stored `notarytool` keychain profile. When set with a Developer ID identity, `build.sh` notarizes and staples the app; `package.sh` refuses to run if the app isn't Developer ID signed and stapled, and notarizes the DMG when the profile is set; `notarize.sh` refuses non-Developer-ID signatures. Credentials are never passed on the command line. |
 | `RUSTFLAGS` | `build.sh` | Preserved and extended with `-C force-unwind-tables=no` for the release engine build. |
 
 ## Testing and benchmarks

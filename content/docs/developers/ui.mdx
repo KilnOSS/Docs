@@ -18,7 +18,8 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 | Feature models | `Models/*` | Pure, testable Swift types: `Row`, `Machine`, `Checkpoint`, `ContainerBatch`, `ContainerDashboard`, `DockerVMSettings`, `K8s`, `OpenPort`, `LogRing`, `LogStream`, `PTYSession`, `TerminalBuffer`, `VTParser`, `PTYProtocol`. |
 | Views | `Views/*` | `Sidebar`, `WorkspaceToolbar`, `ResourceTable`, `SettingsView`, `Sheets`, `LogSheet`, `TerminalSheet`/`TerminalView`, `LiveStats`, `ContainerDashboardView`, `StorageSheet`, `OpenPortsSheet`, `Kubernetes`, `Machines`, machine sheets, `QuickDatabaseSheet`, `ContainerImportSheet`, `CommandPalette`, `MenuBarView`, `Glass`, `States`. |
 | Local domains | `LocalDomains.swift`, `DomainsProxy.swift` | Local CA and wildcard leaf, resolver/keychain installer, loopback HTTP/HTTPS proxy, DNS responder. |
-| Updates | `UpdateChecker.swift` | On-demand GitHub releases check; never downloads or installs. |
+| Updates | `UpdateChecker.swift` | GitHub `releases/latest` check (10-second timeout, semantic-version compare, release notes truncated to 600 characters). Runs at launch when `kiln.updates.autoCheck` is on (the default) and when invoked from the menu or Settings; shows release notes with Download/Later and never downloads or installs. |
+| Registry credentials | `CredentialVault.swift` | Keychain generic-password helper for `com.kiln.registry`; compiled in but not called by the current login flow, which forwards the password on stdin to the runtime. |
 
 ## Spawning the engine
 
@@ -27,9 +28,9 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 - Listing calls time out after **30 seconds**; boot, pull, compose, builds, and other slow mutations get **600 seconds** to match the engine ceiling.
 - Stored reply text is capped at **512 KiB**, keeping the tail for errors and truncation notices.
 - A non-zero exit plus an `{"error", "code"}` body becomes a typed failure; cancellation is reported distinctly.
-- `Inventory` caches successful list replies for **20 seconds** in an LRU of 15 entries, coalesces concurrent loads for the same key, never caches failures, and invalidates by provider or by resource before any deliberate refresh or mutation.
+- `Inventory` caches successful list replies for **45 seconds** in an LRU of 32 entries, coalesces concurrent loads for the same key, never caches failures, and invalidates by provider or by resource before any deliberate refresh or mutation.
 
-`EngineStream` runs `logs-follow` and decodes newline-delimited JSON frames into a `LogRing` for the log sheet. `PTYSession` runs `exec -it` / `exec-shell` / `guest-shell`, encodes input and resize frames, and feeds output through `VTParser` into `TerminalBuffer` for rendering.
+`EngineStream` runs `logs-follow` and decodes newline-delimited JSON frames into a `LogRing` for the log sheet. `PTYSession` runs `exec -it` / `exec-shell` / `guest-shell` / `debug-shell`, encodes input and resize frames, and feeds output through `VTParser` into `TerminalBuffer` for rendering.
 
 ## Workspace state machine
 
@@ -39,7 +40,7 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 - **Runtime selection** — Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations, and never starts a runtime implicitly.
 - **Mutations** — Actions return a result that invalidates the affected inventory and refreshes the visible page. Long-running actions show progress and can be cancelled where the underlying process allows.
 - **Batch operations** — `ContainerBatch` encodes the rule that batch start/stop/restart is only allowed when every selected container is already in the matching state; mixed selections are rejected with an explanation rather than partially applied.
-- **Sheets** — New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state.
+- **Sheets** — New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state. Running Docker containers also expose a **Debug shell…** sheet backed by the `debug-shell` PTY action.
 
 ## Views and platform integration
 
@@ -47,14 +48,14 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 - **Tables** — Native `Table`-style views with sorting, multi-select, context menus, and provider-specific row actions hidden when unsupported.
 - **Toolbar** — New, Filters/Search, Open Ports, Storage, Compose, Quick Database, plus Import/Load Image where relevant.
 - **Terminal** — An embedded terminal backed by `PTYSession` and a VT parser; a separate "Copy visible screen" command (`⇧⌘C`) works without selecting text.
-- **Settings** — Docker VM resources and live file shares, read-only inventory cache info, Local Domains controls, and Updates. Settings persist in `UserDefaults` under `kiln.*` keys (for example `kiln.runtime`, `kiln.domainsProxy.enabled`, `kiln.domainsProxy.port`, `kiln.k8sNamespace`, sort state, and sidebar state).
+- **Settings** — Docker VM resources (CPUs 1–8, memory 1024–8192 MiB in 512 MiB steps, and an **Auto (Recommended)** button) with an off-by-default auto-start Docker socket toggle, live file shares, read-only inventory cache info, Local Domains controls (the proxy auto-starts on launch when enabled), and Updates (auto-check toggle on by default plus manual check). Settings persist in `UserDefaults` under `kiln.*` keys (for example `kiln.runtime`, `kiln.domainsProxy.enabled`, `kiln.domainsProxy.port`, `kiln.dockerSocket.autoStart`, `kiln.updates.autoCheck`, `kiln.k8sNamespace`, sort state, and sidebar state).
 - **Menu bar extra** — A status item that shows "Not checked" until the user asks it to refresh, lists running containers, and offers quick actions and "Copy `DOCKER_HOST`". It never polls, boots a runtime, or removes anything.
 
 ## Local domains in the app
 
-`DomainsProxy.swift` provides loopback-only listeners: HTTP on port 18080 by default (configurable), HTTPS on 18443 with the leaf certificate, and a DNS responder on 15353. `DomainHost` validates host labels and resolves `<container>.kiln.local` only for running containers that publish a port.
+`DomainsProxy.swift` provides loopback-only listeners: HTTP on port 18080 by default (configurable), HTTPS on 18443 with the leaf certificate, and a DNS responder on 15353. When `kiln.domainsProxy.enabled` is on, the app starts the proxy at launch. `DomainHost` validates host labels and resolves `<container>.kiln.local` only for running containers that publish a port.
 
-`DomainCertificates` in `LocalDomains.swift` generates the CA and wildcard leaf via `/usr/bin/openssl` under `~/.kiln/domains` and loads the identity through `SecPKCS12Import`. `LocalDomainsInstaller` runs the administrator-approved install/uninstall for `/etc/resolver/kiln.local` and login-keychain trust only when explicitly invoked.
+`DomainCertificates` in `LocalDomains.swift` generates the CA and wildcard leaf via `/usr/bin/openssl` under `~/.kiln/domains` only on explicit Install and loads the identity through `SecPKCS12Import`; the HTTPS listener stays unavailable until that certificate exists. `LocalDomainsInstaller` runs the administrator-approved install/uninstall for `/etc/resolver/kiln.local` and login-keychain trust only when explicitly invoked.
 
 ## Tests
 

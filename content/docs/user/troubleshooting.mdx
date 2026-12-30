@@ -26,7 +26,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="A feature says it is only available on the other runtime">
-  Some actions are runtime-specific by design. Docker-only: pause/unpause, rename, live resource limits, network connect/disconnect, volume archives, container import, socket/context, checkpoints, Kubernetes, and the guest shell. Apple-only: `copy`, per-container CPU/memory presets, and `launch`. See the [capability matrix](/docs/user/providers#capability-matrix).
+  Some actions are runtime-specific by design. Docker-only: pause/unpause, rename, live resource limits, network connect/disconnect, volume archives, container import, socket/context, checkpoints, Kubernetes, the guest shell, and the container **Debug shell…**. Apple-only: `copy`, per-container CPU/memory presets, and `launch`. See the [capability matrix](/docs/user/providers#capability-matrix).
 
   Per-type prune, full Unused Resources prune, Build Cache prune, Trim Disk, Clean Share Cache, and Commit to Image work on both runtimes. Apple Trim Disk needs Apple Container 1.4.1+ and Commit to Image needs 1.6.0+; upgrade the `container` CLI if Kiln reports `unsupported`.
 </Accordion>
@@ -56,7 +56,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="Resource changes did not take effect">
-  CPU and memory changes from **Settings → Docker VM** (and live file share changes) require saving and then restarting the VM. They do not resize a running guest.
+  CPU and memory changes from **Settings → Docker VM** (use **Auto (Recommended)** or enter values manually) and live file share changes require saving and then restarting the VM. They do not resize a running guest.
 </Accordion>
 
 <Accordion title="A host port is already in use">
@@ -64,7 +64,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="docker --context kiln cannot connect">
-  The Docker VM must be running **and** the Docker socket must be started from **Runtime Actions → Start Docker Socket**. The `kiln` context is created separately with **Create Docker Context** and never changes your active context.
+  The Docker VM must be running **and** the Docker socket must be started from **Runtime Actions → Start Docker Socket** (or auto-started on launch by enabling the toggle in **Settings → Docker VM**). The `kiln` context is created separately with **Create Docker Context** and never changes your active context.
 
   Your Docker CLI and its Compose/Buildx plugins must be installed on the Mac.
 </Accordion>
@@ -88,7 +88,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="Apple Container rejects keys or verbs">
-  The Apple runtime supports only `config`, `up`, `ps`, `stop`, and `down` with a strict Compose subset (no `build`, `deploy`, `profiles`, `secrets`, or `configs`). Unsupported keys are errors, not ignored fields. Use the Docker VM for full projects.
+  The Apple runtime supports only `config`, `up`, `ps`, `stop`, and `down` with a strict Compose subset. Services need `image` or `build` (a context path or a mapping with `context` and optional `dockerfile`); `up` runs `container build` before creating containers for services that specify `build`. `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch` are accepted on services for compatibility and ignored, and top-level `secrets`/`configs` are validated as mappings and ignored. Any other unsupported key is an error. `restart` only accepts `no` (or empty) and `platform` only `linux/arm64` or `linux/arm64/v8`. Use the Docker VM for full projects.
 </Accordion>
 
 <Accordion title="Compose logs stop at 200 lines">
@@ -100,7 +100,7 @@ The category tells you whether to fix state, correct your input, or read the und
 
 <Accordions>
 <Accordion title="Installing Kubernetes fails">
-  The k3s installer requires an arm64 guest, at least **4 GiB free** in `/var/lib`, and **swap off**. Check space with **Storage Usage** and confirm QEMU is installed. The app has no install button — run `kiln-engine docker k8s-enable` from a checkout or build, then start the cluster with **Start Kubernetes**.
+  The k3s installer requires an arm64 guest, at least **4 GiB free** in `/var/lib`, and **swap off**. Check space with **Storage Usage** and confirm QEMU is installed. Click **Install Kubernetes** in the Pods or Services status strip, or run `kiln-engine docker k8s-enable` from a checkout or build, then start the cluster with **Start Kubernetes**.
 </Accordion>
 
 <Accordion title="The cluster is not running after a reboot">
@@ -148,7 +148,7 @@ The category tells you whether to fix state, correct your input, or read the und
 
 ### Updates
 
-Kiln never installs updates automatically. Use **Check for Updates…** (`⇧⌘U`) or open the [GitHub releases page](https://github.com/KilnOSS/Kiln/releases) to download a newer build.
+Kiln checks GitHub releases once at launch when **Check for updates automatically on launch** is enabled (on by default), and whenever you use **Check for Updates…** (`⇧⌘U`) or the **Check for Updates** button in Settings. If a newer release exists, the alert shows its release notes with **Download** and **Later** buttons. Kiln never downloads or installs updates by itself; you can also open the [GitHub releases page](https://github.com/KilnOSS/Kiln/releases) to download a newer build.
 
 If macOS blocks a download, verify its SHA-256 against the release's `.sha256` asset, then approve it explicitly in **System Settings → Privacy & Security**. See [Installation](/docs/user/installation#install-a-pre-release-build).
 
@@ -158,8 +158,8 @@ If macOS blocks a download, verify its SHA-256 against the release's `.sha256` a
 - Checkpoints need Docker experimental mode and CRIU, and work only on the Docker VM.
 - Docker bind mounts are staged read-only unless the folder is configured for live sharing (up to eight roots).
 - Kubernetes runs only on the Docker VM, never starts by itself, and uses extra guest resources.
-- Registry credentials are kept by each runtime's own credential store; Kiln doesn't have its own credential vault and never displays or logs passwords.
-- Builds aren't notarized, and Kiln doesn't install updates automatically.
+- Registry credentials are kept by each runtime's own credential store; Kiln's login flow doesn't write them to its Keychain vault helper, and never displays or logs passwords.
+- Release builds are Developer ID signed and notarized only when the release workflow's signing and notarization secrets are configured (each release's notes state its status). Kiln never downloads or installs updates automatically.
 
 ### Where state lives
 

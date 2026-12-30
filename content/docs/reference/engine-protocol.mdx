@@ -122,7 +122,7 @@ Machine-specific codes are evaluated before the generic classifier: `checksum-mi
 
 ## Interactive action: PTY sessions
 
-`exec -it <id> [command]`, `exec-shell <id> [command]`, and `guest-shell` (Docker only) allocate a pseudo-terminal in the engine and run the runtime child on the replica. Bytes are relayed as newline-delimited JSON frames.
+`exec -it <id> [command]`, `exec-shell <id> [command]`, `guest-shell` (Docker only), and `debug-shell <id>` (Docker only) allocate a pseudo-terminal in the engine and run the runtime child on the replica. Bytes are relayed as newline-delimited JSON frames.
 
 They exit with the child's exit code and print **no** JSON reply.
 
@@ -137,7 +137,7 @@ They exit with the child's exit code and print **no** JSON reply.
 
 - Lines are limited to 1 MiB; unknown fields are ignored so either side can add fields later.
 - Input is buffered with backpressure; closing the engine's stdin or sending `close` triggers a hangup, escalating from HUP to TERM after 2 seconds and KILL after 4 seconds.
-- For Docker, the engine invokes `ssh -tt`; `exec` commands run through the runtime CLI as `sh -c <command>` (one-shot) or an interactive shell on the PTY. `guest-shell` opens an SSH TTY directly into the Ubuntu guest.
+- For Docker, the engine invokes `ssh -tt`; `exec` commands run through the runtime CLI as `sh -c <command>` (one-shot) or an interactive shell on the PTY. `guest-shell` opens an SSH TTY directly into the Ubuntu guest, and `debug-shell <id>` opens a PTY for an ephemeral `alpine:3.21` toolbox sharing the container's network and PID namespaces (`docker run --rm -it --network container:<id> --pid container:<id> alpine:3.21 sh`).
 
 ## How the app consumes replies
 

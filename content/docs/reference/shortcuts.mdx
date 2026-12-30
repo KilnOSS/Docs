@@ -19,7 +19,7 @@ Kiln registers its menu commands in `KilnApp.swift` and its page shortcuts from 
 | `⌘⌫` | Delete Selected | Removes the selected resource(s) after confirmation. Never forces removal. |
 | `⌃⌘S` | Toggle Sidebar | Shows or hides the navigation sidebar. |
 | `⇧⌘D` | Storage Usage | Opens the Storage sheet for the current runtime (plus **Clean shares** on the Docker VM). |
-| `⇧⌘U` | Check for Updates… | Manual update check; opens the GitHub releases page. Never installs automatically. |
+| `⇧⌘U` | Check for Updates… | Checks GitHub for a newer release; if one exists, an alert shows release notes with **Download** and **Later**. Never downloads or installs automatically. |
 | `⌘,` | Settings… | Opens the Settings window. |
 | `⇧⌘C` | Copy visible screen (terminal) | Copies the terminal's visible text from the focused terminal. Also used in the log view for copying. |
 
@@ -56,11 +56,11 @@ The shortcut numbers follow the page order 1–7 rather than the visual order of
 
 Open Settings with `⌘,`. The window contains:
 
-- **Docker VM** — CPUs and memory fields with Save; changes apply after restarting the VM.
+- **Docker VM** — CPUs (1–8) and memory (1024–8192 MiB, 512 MiB steps) fields, **Auto (Recommended)** sizing, an **Auto-start Docker API socket on launch (~/.kiln/docker.sock)** toggle (off by default), and Save; resource changes apply after restarting the VM.
 - **Live file shares** — up to eight read-write folders with Save; applies after restarting the VM.
-- **Inventory cache** — read-only display of the compiled-in 20-second lifetime.
-- **Local Domains** — toggle **Enable automatic container domains**, edit the HTTP port, view proxy/DNS status, copy test commands and container URLs, and Install/Uninstall `kiln.local`.
-- **Updates** — manual **Check for Updates…** button.
+- **Inventory cache** — read-only display of the compiled-in 45-second lifetime.
+- **Local Domains** — toggle **Enable automatic container domains** (the proxy starts at launch when enabled), edit the HTTP port, view proxy/DNS status, copy test commands and container URLs, and Install/Uninstall `kiln.local`.
+- **Updates** — **Check for updates automatically on launch** toggle (on by default) and a manual **Check for Updates** button that shows status and **Open Release Page** when an update is available. Never downloads or installs automatically.
 
 <Cards>
   <Card icon={<Command />} title="Interface tour" description="Pages, toolbar, row menus, and shortcut overview in the User Guide." href="/docs/user/interface-tour" />

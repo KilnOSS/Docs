@@ -11,7 +11,7 @@ Kiln can give containers friendly `*.kiln.local` hostnames. Two features work to
 1. **Automatic container domains:** a loopback proxy that routes `http://<name>.kiln.local:<port>` and `https://<name>.kiln.local:18443` to the ports a running container publishes.
 2. **`kiln.local` installation:** a local DNS resolver and certificate authority so macOS and your browser trust `*.kiln.local` without per-connection flags.
 
-Nothing runs or is installed until you enable it or click Install. Every listener binds to `127.0.0.1` only.
+Nothing runs or is installed until you turn on domains or click Install. Once **Enable automatic container domains** is on, the proxy starts automatically when Kiln launches. Every listener binds to `127.0.0.1` only.
 
 ## What you'll need
 

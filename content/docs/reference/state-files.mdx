@@ -47,7 +47,7 @@ flowchart LR
 | `forwards.json` | Engine (`providers/forward.rs`) | `0600`, rewritten atomically. Rows without a valid container, port, or protocol are dropped on load, so a corrupt file degrades to no forwards. |
 | `docker.sock` / `d.sock` | Engine (`providers/socket.rs`) | `0600`, inside `0700` `~/.kiln`. Falls back to `d.sock` when the full `docker.sock` path would exceed the 104-byte Unix socket limit. `docker.sock.pid` is verified before stopping. |
 | `shares/` | Engine (`providers/share.rs`) | Content-addressed staged copies (`0700` directories, `0600` files). Never rewritten in place; a changed source gets a new ID. `clean-shares` removes entries and reports bytes reclaimed. |
-| `domains/` | App (`LocalDomains.swift`) | Created only when the local CA is needed (Install or HTTPS listener). Keys and `leaf.p12` are `0600`; the directory is re-asserted `0700`. Uninstall removes this directory. |
+| `domains/` | App (`LocalDomains.swift`) | Created only by the explicit **Install** action, which generates the local CA and leaf certificate; the HTTPS listener only starts once that certificate exists. Keys and `leaf.p12` are `0600`; the directory is re-asserted `0700`. Uninstall removes this directory. |
 | `compose/<project>.json` | Engine (`providers/apple_compose/state.rs`) | `0600`, written via temp file + rename. Records the project's config hash, networks, volumes, and containers (status, health, stop grace) that Kiln created. `down` deletes only these. |
 | `k8s/…` | Engine (`providers/k8s.rs`) | `kubeconfig` and state are written atomically with owner-only permissions. `kubeconfig` is never copied to `~/.kube/config`. Disabling Kubernetes removes the state files and forwards directory; the user's kubeconfig is never touched. |
 | `machines/<name>/…` | Engine (`providers/machine.rs`) | Protected by `machines/.lock` during mutations. `machine.json` has `"schema": 1`, `"backend": "qemu"`, `"arch": "arm64"`. Export packages contain `machine.json`, `base.qcow2`, and `disk.qcow2`, and omit the host SSH private key. |
@@ -79,8 +79,10 @@ Stored in `UserDefaults` (not in `~/.kiln`). Observed keys in the source:
 | `kiln.k8sNamespace` | Last Kubernetes namespace filter. |
 | `kiln.domainsProxy.enabled` | Whether automatic container domains are on. |
 | `kiln.domainsProxy.port` | HTTP proxy port, default `18080`. |
+| `kiln.dockerSocket.autoStart` | Whether the Docker API socket starts automatically at launch. Default off. |
+| `kiln.updates.autoCheck` | Whether Kiln checks GitHub releases at launch. Default on. |
 
-The inventory cache lifetime is compiled in at 20 seconds and displayed read-only in Settings; it is not a preference.
+The inventory cache lifetime is compiled in at 45 seconds (32-entry capacity) and displayed read-only in Settings; it is not a preference.
 
 ## Fixed host ports
 

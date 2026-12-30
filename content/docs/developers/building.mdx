@@ -27,7 +27,7 @@ open .build/Kiln.app
 
 ### Read the version
 
-Reads `CFBundleShortVersionString` and `CFBundleVersion` from `app/Info.plist` (currently `0.2.0`, build `4`).
+Reads `CFBundleShortVersionString` and `CFBundleVersion` from `app/Info.plist` (currently `0.2.3`, build `7`).
 
 </Step>
 <Step>
@@ -66,7 +66,7 @@ Finally runs `codesign --verify --deep --strict`.
 
 ### Optionally notarize
 
-If `KILN_NOTARY_PROFILE` is set, `scripts/notarize.sh` is called. `build.sh` refuses to notarize with a non-Developer-ID identity so a misconfiguration fails instead of producing an un-notarizable bundle.
+If `KILN_NOTARY_PROFILE` is set, `scripts/notarize.sh` is called with the app. `build.sh` refuses to notarize with a non-Developer-ID identity so a misconfiguration fails instead of producing an un-notarizable bundle. `notarize.sh` submits the app inside a temporary ZIP, waits for `notarytool`, then staples and validates the `.app`; it never re-signs the app after stapling.
 
 </Step>
 </Steps>
@@ -75,11 +75,12 @@ Expected end of output:
 
 ```text title="build.sh summary"
 Signing as: Developer ID Application: … (--timestamp)   # or "- (--timestamp=none)"
-Kiln 0.2.0 (4) built at …/.build/Kiln.app
+Signed by: …
+Kiln 0.2.3 (7) built at …/.build/Kiln.app
 ```
 
-<Callout type="warn" title="Local builds are not notarized">
-  Without a Developer ID identity and a notarytool keychain profile, builds are ad hoc or locally signed and Gatekeeper will not trust them on another Mac. That is expected for development and for the current pre-release artefacts.
+<Callout type="warn" title="Local builds are not notarized unless you configure a profile">
+  Without a Developer ID identity and a notarytool keychain profile, builds are ad hoc or locally signed and Gatekeeper will not trust them on another Mac. That is expected for development. The release workflow enables Developer ID signing and notarization when its certificate and notary secrets are configured; each release's notes state the signing status.
 </Callout>
 
 ## Development loop
@@ -115,16 +116,21 @@ There is no Xcode project. Edit files under `app/Sources`, rebuild with `./build
 | File | Contents |
 | --- | --- |
 | `Kiln-<version>.zip` | Zipped `Kiln.app` (`ditto -c -k --keepParent`), plus `.sha256`. |
-| `Kiln-<version>.dmg` | Compressed DMG with `Kiln.app` and an `/Applications` symlink, signed and verified, plus `.sha256`. |
+| `Kiln-<version>.dmg` | Compressed DMG with `Kiln.app` and an `/Applications` symlink and a generated background. It uses `create-dmg` when installed, otherwise falls back to `hdiutil` plus a Finder layout step. The DMG is signed with the same identity preference and timestamp rule as `build.sh`, verified, and notarized/stapled when `KILN_NOTARY_PROFILE` is set. The `.sha256` is written after stapling. |
+
+If `KILN_NOTARY_PROFILE` is set, `package.sh` refuses to run unless `.build/Kiln.app` is Developer ID signed and already has a stapled ticket from `./build.sh`; it then signs the DMG and submits it with `scripts/notarize.sh` before writing the DMG checksum.
 
 ## Release workflow summary
 
 On a `v*` tag, `.github/workflows/release.yml` runs on `macos-latest`:
 
-1. `./build.sh`
-2. `codesign --verify --deep --strict .build/Kiln.app`
-3. `./scripts/package.sh`
-4. `gh release create … --prerelease` (or upload assets to an existing release) with the ZIP, DMG, and checksums. Release notes explicitly state that builds are ad hoc or Apple Development signed and not notarized unless a Developer ID is configured.
+1. If `MACOS_CERTIFICATE_P12` is set, imports the Developer ID certificate into a temporary keychain and extends the keychain search list.
+2. If `NOTARY_APPLE_ID` is set, stores a `kiln-notary` notarytool profile from `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, and `NOTARY_PASSWORD`.
+3. Runs `./build.sh` with `KILN_SIGN_IDENTITY` from `MACOS_SIGN_IDENTITY` and `KILN_NOTARY_PROFILE=kiln-notary` when notary credentials are configured.
+4. Runs `codesign --verify --deep --strict .build/Kiln.app`.
+5. Installs `create-dmg` with Homebrew and runs `./scripts/package.sh` with the same signing/notary environment.
+6. Deletes the temporary signing keychain (even on failure).
+7. Creates a `--prerelease` release (or uploads assets to an existing one with `--clobber`) with the ZIP, DMG, and checksums. The release notes state whether the build is Developer ID signed and notarized, Developer ID signed but not notarized, or an ad hoc/Apple Development developer build.
 
 See [Releasing](/docs/developers/releasing) for the full process and secrets notes.
 

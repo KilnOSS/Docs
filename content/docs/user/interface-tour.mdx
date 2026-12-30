@@ -59,7 +59,7 @@ The row menu (`⋯` or right-click) holds actions for that resource:
 
 | Resource | Row actions |
 | --- | --- |
-| **Containers** | Start / Stop, Restart, Stop with Timeout…, Kill…, Run Shell Command…, Live Resource Usage…, Open HTTP/HTTPS Domain (when enabled), Export Filesystem…, Logs, Inspect, Commit to Image…, Copy ID, Remove…. Running Docker containers also get Pause / Unpause; Docker containers also get Rename…, Resource Limits…, and Manage Checkpoints… |
+| **Containers** | Start / Stop, Restart, Stop with Timeout…, Kill…, Run Shell Command…, Live Resource Usage…, Open HTTP/HTTPS Domain (when enabled), Export Filesystem…, Logs, Inspect, Commit to Image…, Copy ID, Remove…. Running Docker containers also get **Debug shell…** and Pause / Unpause; Docker containers also get Rename…, Resource Limits…, and Manage Checkpoints… |
 | **Images** | Run, Tag Image…, Push Image…, Save Image…, Inspect, Copy ID, Remove… |
 | **Volumes** | Export Volume… and Import into Volume… (Docker VM only), Inspect, Copy ID, Remove… |
 | **Networks** | Connect Container… and Disconnect Container… (Docker VM only), Inspect, Copy ID, Remove… |
@@ -100,11 +100,11 @@ It never polls, starts a runtime, or removes anything by itself.
 
 Open Settings with `⌘,`. The sections are:
 
-- **Docker VM:** CPUs (1–8) and memory (1024–8192 MiB). Save, then restart the VM to apply changes.
+- **Docker VM:** CPUs (1–8) and memory (1024–8192 MiB, 512 MiB steps), **Auto (Recommended)** sizing, an **Auto-start Docker API socket on launch (~/.kiln/docker.sock)** toggle (off by default), and Save. Resource changes apply after restarting the VM.
 - **Live file shares:** up to eight read-write folders shared with the Docker VM. Save, then restart the VM.
-- **Inventory cache:** shows the compiled-in cache lifetime (read-only).
-- **Local Domains:** automatic container domains proxy and the `kiln.local` resolver/CA install and uninstall controls.
-- **Updates:** manual check for a newer release.
+- **Inventory cache:** shows the compiled-in 45-second cache lifetime (read-only).
+- **Local Domains:** automatic container domains proxy (which starts on launch when enabled) and the `kiln.local` resolver/CA install and uninstall controls.
+- **Updates:** **Check for updates automatically on launch** toggle (on by default), a manual **Check for Updates** button with status text, and **Open Release Page** when an update is available. Kiln never downloads or installs updates automatically.
 
 ## Try it
 

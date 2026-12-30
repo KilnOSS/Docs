@@ -96,7 +96,7 @@ After a mutating action the app invalidates the affected provider's inventory en
 Three action shapes do not follow the JSON reply contract:
 
 - **Streaming** — `logs-follow` writes newline-delimited JSON frames to stdout (`{"line": "…"}`, `{"error": "…", "code": "…"}`, `{"exit": n}`) and never emits a final one-shot reply. Individual log lines are capped at 60 KiB.
-- **PTY sessions** — `exec -it`, `exec-shell`, and `guest-shell` run on a local pseudo-terminal, exchange newline-delimited JSON frames (`{"out": "<base64>"}`, `{"exit": n}`, `{"error": "…"}` from the engine; `{"in": "<base64>"}`, `{"resize": {"cols", "rows"}}`, `{"close": true}` from the app), and exit with the child's exit code without printing a JSON reply.
+- **PTY sessions** — `exec -it`, `exec-shell`, `guest-shell`, and `debug-shell` (last two Docker-only) run on a local pseudo-terminal, exchange newline-delimited JSON frames (`{"out": "<base64>"}`, `{"exit": n}`, `{"error": "…"}` from the engine; `{"in": "<base64>"}`, `{"resize": {"cols", "rows"}}`, `{"close": true}` from the app), and exit with the child's exit code without printing a JSON reply.
 - **Truncated lists** — list actions cap rows (5,000 for provider resources, 500 for Kubernetes) and attach an `output` note when rows were dropped.
 
 ## Normalization lives in the engine
@@ -116,8 +116,8 @@ The app's `Inventory` class caches list replies per `(provider, resource)`:
 
 | Property | Value |
 | --- | --- |
-| Lifetime | 20 seconds (compiled-in default) |
-| Capacity | 15 entries, LRU eviction |
+| Lifetime | 45 seconds (compiled-in default) |
+| Capacity | 32 entries, LRU eviction |
 | In-flight requests | Coalesced — concurrent loads share one engine call |
 | Failures | Never cached |
 | Invalidation | Per provider, or per resource within a provider |
@@ -151,9 +151,9 @@ Concrete examples of the rules in code:
 
 Local domains are the main piece of logic that lives in Swift rather than the engine:
 
-- `DomainsProxy.swift` implements loopback HTTP and HTTPS listeners plus a UDP/TCP DNS responder for `kiln.local`, routing `<container>.kiln.local` to the loopback ports published by running containers.
+- `DomainsProxy.swift` implements loopback HTTP and HTTPS listeners plus a UDP/TCP DNS responder for `kiln.local`, routing `<container>.kiln.local` to the loopback ports published by running containers. If `kiln.domainsProxy.enabled` is on, the app starts the proxy when Kiln launches.
 - `DomainHost` parses and validates host labels; only names Kiln knows resolve.
-- `DomainCertificates.swift` (in `LocalDomains.swift`) creates a local CA and wildcard leaf with `/usr/bin/openssl`, stores keys under `~/.kiln/domains`, and imports identity material through `SecPKCS12Import`.
+- `DomainCertificates.swift` (in `LocalDomains.swift`) creates a local CA and wildcard leaf with `/usr/bin/openssl` on explicit Install, stores keys under `~/.kiln/domains`, and imports identity material through `SecPKCS12Import`; the HTTPS listener only starts once that certificate exists.
 - `LocalDomainsInstaller` writes `/etc/resolver/kiln.local` and manages keychain trust with administrator approval, only on explicit Install/Uninstall.
 
 The engine is not involved in serving domains; it only creates the published ports on `127.0.0.1` that the proxy targets.

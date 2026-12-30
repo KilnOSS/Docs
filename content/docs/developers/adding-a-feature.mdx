@@ -76,7 +76,7 @@ Update `README.md` and the relevant notes when behaviour changes. On this site, 
 
 <Callout type="warn" title="Do not break these invariants">
   - Apple Container remains the default; no automatic fallback to Docker.
-  - No always-on daemon, no background polling, no update check without user action.
+  - No always-on daemon and no background polling. The only automatic update check is the launch check controlled by `kiln.updates.autoCheck` (default on), and updates are never downloaded or installed automatically.
   - Loopback-only publishing; no `--force` removal.
   - No Go, Electron, or browser-server component; SwiftUI + AppKit and Rust only.
   - Measure before claiming a performance win and record the methodology and numbers in the PR.

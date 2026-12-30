@@ -40,7 +40,7 @@ Open [github.com/KilnOSS/Kiln/releases](https://github.com/KilnOSS/Kiln/releases
 
 Unzip `Kiln.zip` (or mount the DMG), drag `Kiln.app` into Applications, and open it.
 
-The builds aren't notarized, so macOS may block the first launch. Approve the app in **System Settings → Privacy & Security → Open Anyway**.
+Check the release notes for the signing status. Builds that aren't notarized may be blocked by macOS on first launch; approve the app in **System Settings → Privacy & Security → Open Anyway**.
 
 </Step>
 <Step>
@@ -54,8 +54,8 @@ If you want Docker features, switch the runtime picker to **Kiln Docker VM** and
 </Step>
 </Steps>
 
-<Callout type="info" title="Updates are always manual">
-  Kiln checks GitHub releases only when you ask: choose **Kiln → Check for Updates…** (`⇧⌘U`). It never downloads or installs an update by itself. See [Troubleshooting](/docs/user/troubleshooting).
+<Callout type="info" title="Updates are checked, never installed automatically">
+  Kiln checks GitHub releases once at launch when **Check for updates automatically on launch** is enabled (it is on by default), and whenever you choose **Kiln → Check for Updates…** (`⇧⌘U`) or click the button in Settings. If a newer release exists, the alert shows its release notes with **Download** and **Later** links; nothing is downloaded or installed automatically. See [Troubleshooting](/docs/user/troubleshooting).
 </Callout>
 
 ## Build from source
@@ -69,9 +69,9 @@ cd Kiln
 open .build/Kiln.app
 ```
 
-`build.sh` writes `.build/Kiln.app` and `.build/kiln-engine`. It signs with your Developer ID Application identity if the keychain has one; otherwise it uses an ad hoc signature.
+`build.sh` writes `.build/Kiln.app` with the compiled `kiln-engine` embedded at `.build/Kiln.app/Contents/MacOS/kiln-engine`. It signs with the first identity in this order: `KILN_SIGN_IDENTITY` if set, the first `Developer ID Application:` identity in your keychain, any available signing identity, then ad hoc (`-`).
 
-Local builds aren't notarized unless you set `KILN_NOTARY_PROFILE` and run the notarization script. See [Building from source](/docs/developers/building).
+Local builds aren't notarized unless you build with a Developer ID identity and a `notarytool` keychain profile (`KILN_NOTARY_PROFILE=kiln-notary ./build.sh`), then run `./scripts/package.sh` to sign and notarize the DMG as well. See [Building from source](/docs/developers/building).
 
 <Callout type="info" title="Before opening a pull request">
   Run the same checks as CI from the `engine/` folder: `cargo fmt --check`, `cargo test --locked`, and `cargo clippy --locked --all-targets -- -D warnings`. Then run `./build.sh` again. See [Testing and CI](/docs/developers/testing).

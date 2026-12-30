@@ -37,20 +37,20 @@ Published TCP ports are forwarded to `127.0.0.1` on your Mac and removed when th
 </Tab>
 <Tab value="Apple Container">
 
-Apple Container doesn't have its own Compose implementation, so Kiln parses a strict Compose subset and drives `container` commands directly. Unsupported keys are reported as errors, never silently ignored.
+Apple Container doesn't have its own Compose implementation, so Kiln parses a strict Compose subset and drives `container` commands directly. Keys outside the subset are reported as errors, except a small compatibility set that is accepted and ignored (listed below).
 
 | Verb | Notes |
 | --- | --- |
 | `config` | Validates the file and prints the planned configuration. |
-| `up` | Creates networks, volumes, and containers in dependency order, then starts them. |
+| `up` | Builds any service with `build`, creates networks, volumes, and containers in dependency order, then starts them. |
 | `ps` | Lists this project's containers. |
 | `stop` | Stops this project's containers. |
 | `down` | Stops and removes only the resources Kiln recorded for this project. |
 
-Supported service keys include `image`, `container_name`, `command`, `entrypoint`, `environment`, `env_file`, `ports`, `volumes`, `networks`, `depends_on` (`service_started` / `service_healthy`), `healthcheck`, `working_dir`, `user`, `labels`, `cap_add`, `cap_drop`, `read_only`, `init`, `tmpfs`, `dns`, `stop_grace_period`, and `platform`.
+Supported service keys include `image`, `build` (a context path, or a mapping with `context` and optional `dockerfile`), `container_name`, `command`, `entrypoint`, `environment`, `env_file`, `ports`, `expose` (validated and ignored), `volumes`, `networks`, `depends_on` (`service_started` / `service_healthy`), `healthcheck`, `working_dir`, `user`, `labels`, `restart` (only `no` or empty), `cap_add`, `cap_drop`, `read_only`, `init`, `tmpfs`, `dns`, `stop_grace_period`, and `platform` (`linux/arm64` or `linux/arm64/v8`).
 
-- Only `image`-based services are supported. There's no `build`.
-- There's no `deploy`, `profiles`, `secrets`, `configs`, or Compose watch.
+- Services must specify `image` or `build` (or both). `up` runs `container build` for services with `build` before creating their containers.
+- `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch` are accepted on a service for Compose compatibility and ignored. At the top level, `secrets` and `configs` are validated as mappings and ignored. Any other unsupported key is an error.
 - Published ports bind to loopback only.
 - Bind mounts default to read-only unless the file explicitly sets `:rw`. Relative paths are staged into `~/.kiln/shares`; an absolute `:rw` path is a live host bind. For a live read-write project folder, launch containers from the New container sheet with **Read-write access** enabled, or use an absolute `:rw` path.
 - Images must be `linux/arm64`. Rosetta is never used.
@@ -61,7 +61,7 @@ Kiln records project state in `~/.kiln/compose/<project>.json`, which is how `st
 </Tabs>
 
 <Callout type="warn" title="The two Compose engines aren't interchangeable">
-  A file that works on the Docker VM can be rejected by the Apple subset if it uses `build`, `deploy`, or other unsupported keys. On Apple Container, bind mounts are read-only unless the file explicitly sets `:rw` (absolute `:rw` paths are live; relative ones are staged copies). On the Docker VM, folders configured under Live file shares are read-write.
+  A file that works on the Docker VM can be rejected by the Apple subset if it uses keys outside its strict subset (`build` is supported, and `deploy`/`profiles`/`logging`/`secrets`/`configs`/`develop`/`watch` are accepted and ignored on services). On Apple Container, bind mounts are read-only unless the file explicitly sets `:rw` (absolute `:rw` paths are live; relative ones are staged copies). On the Docker VM, folders configured under Live file shares are read-write.
 </Callout>
 
 ## Run a project

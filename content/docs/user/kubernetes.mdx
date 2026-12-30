@@ -33,7 +33,7 @@ Select **Kiln Docker VM** in the sidebar runtime picker and start it from **Runt
 
 ### Install k3s once
 
-The app doesn't have an install button for k3s. Run the engine action from a checkout or build:
+Open **Pods** (`⌘6`) or **Services** (`⌘7`) on the Docker VM and click **Install Kubernetes** in the status strip. You can also run the engine action from a checkout or build:
 
 ```sh title="Terminal"
 kiln-engine docker k8s-enable
@@ -46,7 +46,7 @@ Kiln installs the pinned arm64 k3s release (`v1.37.4+k3s1`, verified against a p
 
 ### Start the cluster
 
-Switch to the Docker VM, then open **Pods** (`⌘6`) or **Services** (`⌘7`). The status strip at the top shows whether Kubernetes is installed and running. Click **Start Kubernetes** there, or choose **Runtime Actions → Start Kubernetes**.
+Switch to the Docker VM, then open **Pods** (`⌘6`) or **Services** (`⌘7`). The status strip at the top shows whether Kubernetes is installed and running, with **Install Kubernetes** / **Start Kubernetes**, **Uninstall…**, and **Kubeconfig…** controls. Click **Start Kubernetes** there, or choose **Runtime Actions → Start Kubernetes**.
 
 The API server runs inside the guest on port 6443, and Kiln opens a loopback SSH tunnel on `127.0.0.1:6445` so your Mac can reach it. Wait for the status to show running.
 
@@ -74,7 +74,7 @@ kubectl --kubeconfig ~/.kiln/k8s/kubeconfig get pods -A
 
 ## Pods, Services, and logs
 
-- **Pods:** select a pod and use **Logs…** in its `⋯` menu to view logs. The sheet supports a container name, line count, timestamps, and `--previous`. **Copy Pod Name** and **Copy Namespace** are also in the row menu.
+- **Pods:** select a pod and use **Logs…** in its `⋯` menu to view logs. The sheet lets you pick 100, 500, 1000, or 5000 lines, search the output, and copy what is shown. The underlying `pod-logs` engine action also supports `--container`, `--timestamps`, and `--previous`. **Copy Pod Name** and **Copy Namespace** are also in the row menu.
 - **Services:** use **Forward Port…** in the row menu or forward bar. **Copy Cluster IP** and **Copy Service Name** are in the row menu.
 
 ## Port forwarding
@@ -106,7 +106,7 @@ Active forwards appear in the forward bar with **Open URL**, **Copy URL**, and *
 ## Stop or remove Kubernetes
 
 - **Runtime Actions → Stop Kubernetes** stops the cluster and its port forwards without uninstalling k3s.
-- To uninstall k3s, run the engine action. Add `--delete-data` to remove cluster data too (the VM must be running for that form):
+- To uninstall k3s, click **Uninstall…** in the Pods or Services status strip, or run the engine action. Add `--delete-data` to remove cluster data too (the VM must be running for that form):
 
 ```sh title="Terminal"
 kiln-engine docker k8s-disable

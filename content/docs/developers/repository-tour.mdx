@@ -15,11 +15,11 @@ The repository has no Xcode project and no generated workspace configuration. `b
 | `app/` | SwiftUI app: `Info.plist`, `Kiln.icon` asset, `Sources/`, and `Tests/`. |
 | `engine/` | Rust crate `kiln-engine` (version 0.3.0). |
 | `runtime/` | `provision.sh`, the Docker guest provisioning script embedded into the engine at build time. |
-| `scripts/` | Packaging and notarization (`package.sh`, `notarize.sh`), opt-in runtime E2E (`runtime-e2e.sh`), and benchmarks. |
+| `scripts/` | Packaging and notarization (`package.sh`, `notarize.sh`, `make-dmg-bg.swift`), opt-in runtime E2E (`runtime-e2e.sh`), and benchmarks. |
 | `docs/` | Engineering and research notes: testing, release, security, safety design, benchmarks, Docker parity, Apple Compose, and more. |
 | `.github/workflows/` | `ci.yml`, `engine.yml`, and `release.yml`. |
 | `build.sh` | Builds the release engine + Swift app, bundles the helper, signs, verifies, and optionally notarizes. |
-| `app/Info.plist` | App metadata: bundle id `dev.kiln.Kiln`, version `0.2.0` (build 4), macOS 14.0 minimum, releases feed. |
+| `app/Info.plist` | App metadata: bundle id `dev.kiln.Kiln`, version `0.2.3` (build 7), macOS 14.0 minimum, releases feed. |
 | `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE` | Project documentation and the GPL-3.0 license. |
 
 <Callout type="warn" title="Some docs/ notes are historical">
@@ -33,7 +33,8 @@ The repository has no Xcode project and no generated workspace configuration. `b
 | `KilnApp.swift` | App entry, window scenes, menu commands and shortcuts (`⌘K`, file/edit/view/runtime menus), Settings scene. |
 | `Workspace.swift` | The main window state machine: selected page/runtime, tables, sheets, action dispatch to the engine, inventory refresh and invalidation. |
 | `Inventory.swift` | `Reply` decoding, engine process runner, and the coalescing inventory cache. |
-| `UpdateChecker.swift` | On-demand GitHub releases check; never installs automatically. |
+| `UpdateChecker.swift` | GitHub `releases/latest` check (10-second timeout, semantic-version comparison, release notes truncated to 600 characters). Called at launch when the auto-check preference is on and on demand; surfaces release notes with Download/Later, never downloads or installs. |
+| `CredentialVault.swift` | Keychain generic-password helper for service `com.kiln.registry` (save/load/delete/list). Compiled into the app, but the current registry-login flow does not call it and passes the password on stdin to the runtime's own credential store. |
 | `LocalDomains.swift`, `DomainsProxy.swift` | Local CA/certificates, resolver/keychain installer, loopback HTTP/HTTPS proxy and DNS responder. |
 | `QuickDatabasePreset.swift` | The six database presets, images, ports, env vars, and data directories. |
 | `Models/` | Pure Swift models and protocols: `Command` (command registry), `Row`, `Machine`, `Checkpoint`, `ContainerBatch`, `ContainerDashboard`, `DockerVMSettings`, `K8s`, `OpenPort`, `EngineStream`, `LogStream`, `LogRing`, `PTYProtocol`, `PTYSession`, `TerminalBuffer`, `TerminalKeys`, `VTParser`. |
@@ -78,14 +79,14 @@ New VM provisions also include CRIU and Docker's experimental checkpoint support
 
 | File | Purpose |
 | --- | --- |
-| `scripts/package.sh` | After `./build.sh`, produces `Kiln-<version>.zip`, `Kiln-<version>.dmg`, and `.sha256` files, signing the DMG too. |
-| `scripts/notarize.sh` | Submits the app for notarization using a keychain profile (`KILN_NOTARY_PROFILE`), invoked by `build.sh` only for Developer ID identities. |
+| `scripts/package.sh` | After `./build.sh`, produces `Kiln-<version>.zip`, a styled `Kiln-<version>.dmg` (`create-dmg` when installed, otherwise `hdiutil` plus Finder layout), and `.sha256` files. Signs the DMG and notarizes/staples it when `KILN_NOTARY_PROFILE` is set. |
+| `scripts/notarize.sh` | Submits a Developer ID-signed `.app`, `.dmg`, or `.zip` with `notarytool` using a keychain profile (`KILN_NOTARY_PROFILE`), then staples and validates `.app`/`.dmg` artifacts. Invoked by `build.sh` (app) and, when a profile is set, `package.sh` (DMG). |
 | `scripts/runtime-e2e.sh` | Opt-in real-runtime checks (`apple`, `docker`, `both`) using uniquely named fixtures. |
 | `scripts/benchmark.sh` | Read-only container benchmarks with paired OrbStack comparisons. |
 | `scripts/benchmark-swift.sh`, `scripts/SwiftBenchmark.swift` | Synthetic log and terminal workload benchmarks against `HEAD`. |
 | `.github/workflows/ci.yml` | Rust fmt/test/clippy, `./build.sh`, signature verify, Swift tests, artifact upload. |
 | `.github/workflows/engine.yml` | Rust-only path-filtered CI: fmt, build, test, clippy for all targets. |
-| `.github/workflows/release.yml` | On `v*` tags: build, verify, package, and publish a pre-release with assets. |
+| `.github/workflows/release.yml` | On `v*` tags: optionally import Developer ID/notary secrets into a temporary keychain, build, verify, package, and publish a pre-release with assets and a signing-status note. |
 
 <Cards>
   <Card icon={<Hammer />} title="Building" description="The exact build pipeline and signing behaviour." href="/docs/developers/building" />

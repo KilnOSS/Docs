@@ -86,8 +86,8 @@ Apple's runtime has no Compose engine, so `providers/apple_compose/` implements 
 | Module | Role |
 | --- | --- |
 | `yaml.rs` | A small YAML reader for the supported Compose shape. |
-| `model.rs` | Typed Compose model with explicit key support; unsupported keys are errors, not no-ops. Includes services, networks, volumes, healthchecks, dependency conditions, ports, volumes, environment, and per-service flags. |
-| `plan.rs` | Deterministic planning: project/service labels (`com.docker.compose.project`, `com.docker.compose.service`), networks and volumes, dependency ordering with cycle rejection, relative bind mounts staged through read-only shares, loopback-only ports, health gates. |
+| `model.rs` | Typed Compose model with explicit key support. Top-level keys are `name`, `version`, `services`, `networks`, `volumes`, and `secrets`/`configs` (validated as mappings and ignored). Services need `image` or `build` (a context path, or a mapping with `context` and optional `dockerfile`); `restart` accepts only `no`/empty and `platform` only `linux/arm64` or `linux/arm64/v8`. The compatibility keys `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch` are accepted and ignored; any other unsupported key is an error. Includes healthchecks, dependency conditions, ports, volumes (`expose` is validated and ignored), environment, and per-service flags. |
+| `plan.rs` | Deterministic planning: project/service labels (`com.docker.compose.project`, `com.docker.compose.service`), networks and volumes, dependency ordering with cycle rejection, relative bind mounts staged through read-only shares, loopback-only ports, health gates. For services with `build`, `up` runs `container build -t <image> ...` before creating their containers. |
 | `state.rs` | Per-project state at `~/.kiln/compose/<project>.json`, recording exactly which resources Kiln created. |
 | `mod.rs` | `config`, `up`, `ps`, `stop`, `down` verbs; `down` only removes resources recorded in the project state (no prefix scans, no `--all`, no pruning). |
 
@@ -101,10 +101,10 @@ The engine only ensures published ports bind to `127.0.0.1`. The app's [Local Do
 
 ## Limitations encoded in the engine
 
-- No checkpoints, Kubernetes, Docker socket/context, volume archives, container import, guest shell, pause/unpause, rename, live resource limits, or network connect/disconnect. Apple Container exposes no CLI or API for these, even in upstream 1.8.0; Kiln reports them as Docker-only rather than emulating them.
+- No checkpoints, Kubernetes, Docker socket/context, volume archives, container import, guest shell, container debug shell, pause/unpause, rename, live resource limits, or network connect/disconnect. Apple Container exposes no CLI or API for these, even in upstream 1.8.0; Kiln reports them as Docker-only rather than emulating them.
 - `trim` and `commit` depend on newer Apple Container subcommands. The engine probes `container clean --help` and `container commit --help` first; on older CLIs (below 1.4.1 for `clean`, below 1.6.0 for `commit`, including 1.3.1 where they look like missing plugins) it returns an `unsupported:` error naming the required version instead of calling the command.
 - `prune` on Apple runs four per-kind commands and continues through failures; if any step fails, the error lists every failed step.
-- `copy`, `launch`, `disk json`, and per-container CPU/memory presets are Apple-only. `container-import`, `volume-import`, `volume-export`, `socket`, `context`, `pause`, `unpause`, `rename`, `update-limits`, `network-connect`, `network-disconnect`, and all `k8s-*`/`checkpoint-*` actions return explicit "only available with the Kiln Docker VM / Apple Container" errors.
+- `copy`, `launch`, `disk json`, and per-container CPU/memory presets are Apple-only. `container-import`, `volume-import`, `volume-export`, `socket`, `context`, `guest-shell`, `debug-shell`, `pause`, `unpause`, `rename`, `update-limits`, `network-connect`, `network-disconnect`, and all `k8s-*`/`checkpoint-*` actions return explicit "only available with the Kiln Docker VM / Apple Container" errors.
 - `prune-resource`, `prune`, `prune-build-cache`, `trim`, `clean-shares`, `commit`, registry login/logout, tag/push, and `inspect-resource` work on Apple Container as well as Docker.
 - Timestamps on logs are Docker-only.
 - `build` pins `linux/arm64`.
