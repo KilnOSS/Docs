@@ -168,7 +168,7 @@ If macOS blocks a download, verify its SHA-256 against the release's `.sha256` a
 
 - No x86 emulation, Rosetta containers, or multi-architecture image builds; builds target `linux/arm64`.
 - Checkpoints need Docker experimental mode and CRIU, and work only on the Docker VM.
-- Docker bind mounts are staged read-only unless the folder is configured for live sharing (up to eight roots).
+- Docker bind mounts are staged read-only unless the folder is configured for live sharing (up to sixteen roots).
 - Kubernetes runs only on the Docker VM, never starts by itself, and uses extra guest resources.
 - Registry credentials are kept by each runtime's own credential store; Kiln's login flow doesn't write them to its Keychain vault helper, and never displays or logs passwords.
 - Release builds are Developer ID signed and notarized only when the release workflow's signing and notarization secrets are configured (each release's notes state its status). Kiln never downloads or installs updates automatically.

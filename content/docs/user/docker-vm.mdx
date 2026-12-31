@@ -80,7 +80,7 @@ Per-container CPU and memory presets are an Apple Container feature. Docker cont
 The Docker daemon runs inside the guest and can't see your Mac paths. Kiln handles bind mounts in two ways:
 
 - **By default, bind mounts are staged read-only.** Kiln copies the folder into a private, content-addressed cache, mounts it over 9p, and gives Docker only the guest path. Kiln never rewrites a staged folder; if the source changes, the next run creates a new staged copy. Before copying, Kiln hashes the source bytes and reuses the already-staged tree when nothing changed, so re-running the same bind mount is fast; an edit — even a same-size one with its timestamp restored — hashes differently and always restages. See [Volumes and networks](/docs/user/storage#staged-share-caching).
-- **Live read-write sharing is opt-in.** In **Settings → Live file shares**, add up to **eight** non-overlapping folders, click Save, and restart the VM. Bind mounts that fall inside one of those roots are served live instead of going through the read-only cache.
+- **Live read-write sharing is opt-in.** In **Settings → Live file shares**, add up to **sixteen** non-overlapping folders, click Save, and restart the VM. Bind mounts that fall inside one of those roots are served live instead of going through the read-only cache.
 
 The same settings are stored in `~/.kiln/vm.json`:
 

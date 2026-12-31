@@ -6,9 +6,13 @@ icon: Container
 
 import { Cable, FileCode2, TriangleAlert } from 'lucide-react';
 
-Kiln's engine can parse a project's `devcontainer.json` and bring the workspace up as one detached, named container. This is an engine action (run it from a checkout or build) — there is no Dev Containers sheet in the app yet.
+Kiln can parse a project's `devcontainer.json` and bring the workspace up as one detached, named container — either from the app's **Dev Container…** sheet or with the engine actions below.
 
 The provider is always explicit. Apple Container is the default; Docker is used only when you name it. There is never a silent fallback between the two runtimes, whichever way the action is spelled, and every reply names the provider that was used.
+
+## In the app
+
+Open **Containers**, then click **Dev Container…** in the toolbar. Pick the project folder (exactly one of `.devcontainer/devcontainer.json` or `.devcontainer.json` must exist — Kiln refuses to guess if both do), choose **Apple Container** or **Docker VM**, and click **Preview** to see the plan the engine validates: name, container, image or build, user, workspace mount, forwarded ports, mounts, and a separate **Warnings** section for anything ignored. **Up** builds or pulls, starts the container, publishes the loopback ports, and runs `postCreateCommand`, then refreshes the container list. If a `postCreateCommand` step fails, the container is left running for inspection and the error says which step failed. There is no down action yet — stop or remove the named container with the usual container actions.
 
 ## Finding the config
 

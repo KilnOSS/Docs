@@ -51,7 +51,7 @@ Docker-only features in Kiln:
 - Connecting and disconnecting containers on a network from the Networks row menu.
 - Docker-specific cleanup: `docker system prune -af --volumes`, `docker builder prune -af`, and VM disk trim (`fstrim`).
 - The opt-in Docker API socket at `~/.kiln/docker.sock` and a `kiln` Docker context that never replaces your active context. The socket is off by default; Settings can auto-start it on launch.
-- Live read-write file shares into the guest configured as persistent roots (up to eight folders). Apple Container instead grants read-write per container at launch.
+- Live read-write file shares into the guest configured as persistent roots (up to sixteen folders). Apple Container instead grants read-write per container at launch.
 - Single-node Kubernetes (k3s), including Pods, Services, pod logs, kubeconfig, and port forwarding. The Pods and Services status strip can install (**Install Kubernetes**), start, uninstall (**Uninstall…**), and manage the kubeconfig; `Start/Stop Kubernetes` are also in **Runtime Actions**, and `kiln-engine docker k8s-enable` installs k3s from the CLI.
 - A guest shell into the Linux VM itself, and an ephemeral **Debug shell…** that shares a running container's network and PID namespaces.
 
@@ -92,7 +92,7 @@ They support cloning, portable export/import (`.kiln-machine`), offline disk sna
 | Connect/disconnect a container on a network | No (use Compose) | Yes |
 | Compose | Subset: config, up, ps, stop, down | Full project workflow |
 | Docker API socket and `kiln` context | No | Yes |
-| Live read-write file shares | Yes — per-launch folder at `/workspace` | Yes — up to eight configured roots |
+| Live read-write file shares | Yes — per-launch folder at `/workspace` | Yes — up to sixteen configured roots |
 | Checkpoints (CRIU) | No | Yes |
 | Kubernetes (k3s) | No | Yes |
 | Guest shell | No | Yes |

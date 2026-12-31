@@ -143,7 +143,7 @@ Concrete examples of the rules in code:
 
 - **No force removal.** Removal passes the resource kind explicitly and never adds `--force`; in-use resources fail with `in-use` or `running`.
 - **Loopback publishing.** Apple publishes `-p 127.0.0.1:host:guest`; Docker publishes inside the guest and QEMU's slirp exposes only `127.0.0.1` host forwards via QMP. The Docker VM's SSH port `55229` is reserved and never a publish target.
-- **Staged shares.** Docker bind mounts are copied into content-addressed staging under `~/.kiln/shares` and mounted read-only unless the folder is one of at most eight configured live-share roots. The export root is fixed and never user-controlled.
+- **Staged shares.** Docker bind mounts are copied into content-addressed staging under `~/.kiln/shares` and mounted read-only unless the folder is one of at most sixteen configured live-share roots. The export root is fixed and never user-controlled.
 - **Boundary quoting.** Docker arguments are single-quoted into the remote SSH command with a correct `'\"'\"'` splice (`push_quoted`). Guest helper scripts are sent on stdin or as fixed text, not interpolated into shell words.
 - **No Rosetta, no x86.** Apple builds pin `--platform linux/arm64`; k3s and machine images verify arm64 artifacts and SHA-256 checksums.
 

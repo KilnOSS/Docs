@@ -15,6 +15,27 @@ export interface KilnChangelogEntry extends ChangelogEntry {
  */
 export const changelogEntries: KilnChangelogEntry[] = [
   {
+    id: 'v0.2.4',
+    title:
+      '0.2.4 — Dev Containers in the app, VM recovery hardening, and sixteen live share roots',
+    date: new Date('2026-12-31T00:00:00Z'),
+    url: `${links.releases}/tag/v0.2.4`,
+    versions: [{ name: 'kiln', version: '0.2.4' }],
+    tags: ['Pre-release'],
+    content: `Dev Containers with an in-app sheet, Docker VM recovery and resource validation, a staged-share fast-path, and a higher live-share cap.
+
+### Added
+
+- **Dev Containers in the app:** the Containers toolbar's **Dev Container…** sheet picks a project folder, previews the validated plan (including warnings) via \`devcontainer config\`, and brings the workspace up via \`devcontainer up\` — Apple Container by default, Docker VM only when explicitly chosen. The engine parses \`.devcontainer/devcontainer.json\`, mounts the workspace at \`workspaceFolder\`, publishes \`forwardPorts\` on loopback, and runs \`postCreateCommand\` in the container.
+- **VM recovery hardening:** unreachable-vs-stopped QEMU detection, stale runtime cleanup that never touches the guest disk, a start lock (\`~/.kiln/vm-start.lock\`), a bounded 30 s boot wait surfacing the \`boot.log\` tail, and boot-time host-capacity validation (CPUs ≤ physical cores, RAM ≤ half of host RAM).
+
+### Changed
+
+- **Sixteen live share roots:** the Docker VM live read-write folder cap rises from 8 to 16 configured roots (bounded by QEMU PCIe root-bus slots). The separate Apple Container per-launch \`--share\` limit remains 8.
+- **Staged-share fast-path:** staged binds hash source bytes before copying, so re-staging an unchanged tree reuses the staged copy with no recopy; any change still publishes a new copy.
+- **Faster engine calls:** output polling starts at a 1 ms slice (doubling to 200 ms), noticing short-lived provider commands sooner.`,
+  },
+  {
     id: 'v0.2.3',
     title:
       '0.2.3 — Apple Compose builds, automatic update check, and a notarized release workflow',
