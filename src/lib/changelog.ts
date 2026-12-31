@@ -15,6 +15,35 @@ export interface KilnChangelogEntry extends ChangelogEntry {
  */
 export const changelogEntries: KilnChangelogEntry[] = [
   {
+    id: 'v0.2.3',
+    title:
+      '0.2.3 — Apple Compose builds, automatic update check, and a notarized release workflow',
+    date: new Date('2026-12-29T00:00:00Z'),
+    url: `${links.releases}/tag/v0.2.3`,
+    versions: [{ name: 'kiln', version: '0.2.3' }],
+    tags: ['Pre-release'],
+    content: `Apple Compose \`build:\` execution, Compose compatibility keys, an automatic update check on launch, Apple Container auto-start, and a signed/notarized release workflow.
+
+### Added
+
+- **Apple Compose builds:** the \`apple_compose\` model now parses \`build:\` (a context path string, or a mapping with \`context\` and optional \`dockerfile\`, defaulting the context to \`.\`). A service may specify \`image:\`, \`build:\`, or both; \`up\` runs \`container build -t <image>\` (with \`-f <dockerfile>\` when set) before creating containers, defaulting the image name to \`<project>-<service>:latest\` when only \`build:\` is given.
+- **Compose compatibility keys on Apple Container:** \`profiles\`, \`deploy\`, \`logging\`, \`secrets\`, \`configs\`, \`develop\`, and \`watch\` are accepted (including top-level \`secrets\`/\`configs\`) for file compatibility; Apple Container still runs a single instance per service with its own runtime defaults.
+- **Automatic update check on launch:** a new **Check for updates automatically on launch** toggle in Settings (on by default) makes the app check GitHub releases at launch and offer **Download**/**Later** when a newer release is available. The updater alert now includes the release notes (trimmed to 600 characters).
+- **Kubernetes install/uninstall controls:** the Kubernetes status bar gains **Install Kubernetes** while k3s is disabled and **Uninstall…** while it is stopped or running, wired to \`k8s-enable\` / \`k8s-disable --yes\` in the Docker VM.
+- **Apple Container auto-start:** when the Apple provider is selected, Kiln starts the runtime automatically at launch (and reloads the list once it is ready) instead of stopping at a **Start runtime** prompt; the sidebar power menu shows **Starting Runtime…** while booting and **Stop Runtime…** once connected.
+- **Runtime capability gating:** the engine now reports per-feature capabilities for the selected runtime. Actions Apple Container CLI 1.8.0 cannot perform — \`pause\`, \`unpause\`, \`rename\`, live \`update\` limits, \`network connect\`/\`disconnect\`, \`checkpoint\`, and Kubernetes — are hidden from row menus and disabled in the ⌘K palette with the missing \`container\` subcommand and installed CLI version named; engine calls return the same guidance and suggest the Docker VM or a newer Apple Container release.
+
+### Changed
+
+- Prepared a signed, notarized release workflow: tagged releases import a Developer ID Application certificate when the signing secrets are configured, store \`notarytool\` credentials, and notarize and staple the app and DMG before publishing, with release notes that state whether the build is signed/notarized. \`scripts/notarize.sh\` and \`scripts/package.sh\` now refuse non-Developer ID signatures when notarization is requested.
+- UI polish: the sidebar runtime status dot gains a halo and shadow with a medium-weight primary label; Settings section headers use SF Symbol labels (**Updates**, **Apple Container**); the toolbar spinner sits in a fixed 24pt frame so the layout no longer shifts; and the machines state filter is now a segmented **All** picker with hidden labels.
+- Hardened test coverage for the command catalog, runtime-context availability gates, and related UI contracts.
+
+### Fixed
+
+- The New Container sheet no longer forces a fixed 480×660 frame; it now uses flexible width (460–520) and height (400–580) bounds so it sizes correctly on smaller windows.`,
+  },
+  {
     id: 'v0.2.2',
     title: '0.2.2 — Always-on domains, debug shell, Keychain vault, and faster inventory',
     date: new Date('2026-12-29T00:00:00Z'),
