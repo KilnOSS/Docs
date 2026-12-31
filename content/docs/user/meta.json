@@ -17,6 +17,7 @@
     "---[Workflow]Workflows---",
     "compose",
     "docker-vm",
+    "devcontainers",
     "local-domains",
     "kubernetes",
     "machines",

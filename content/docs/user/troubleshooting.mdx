@@ -59,6 +59,18 @@ The category tells you whether to fix state, correct your input, or read the und
   CPU and memory changes from **Settings → Docker VM** (use **Auto (Recommended)** or enter values manually) and live file share changes require saving and then restarting the VM. They do not resize a running guest.
 </Accordion>
 
+<Accordion title="Start refuses the CPUs or memory in vm.json">
+  At boot Kiln refuses values its host cannot satisfy: more CPUs than this Mac has physical cores, or more memory than half the host's RAM. The error names both numbers. Lower `cpus` or `memoryMiB` in `~/.kiln/vm.json` (or use **Auto (Recommended)** in Settings) and retry — the refusal happens before QEMU launches, so the guest disk is untouched. Values outside the absolute 1–8 CPU and 1024–8192 MiB ranges are ignored field by field and fall back to 2 CPUs and 2048 MiB. See [Resources](/docs/user/docker-vm#resources).
+</Accordion>
+
+<Accordion title="Start says the VM process is alive but not answering (hung boot)">
+  The recorded QEMU pid is alive but its QMP monitor is silent, so the guest may be hung and still owns its disk. Kiln will not boot a second QEMU over it, and the error includes the tail of `~/.kiln/boot.log`. Wait for the VM to respond, or stop it from **Runtime Actions**, then start again. A start that fails because QEMU exited or QMP never answered within 30 seconds likewise leaves the guest disk unmodified — fix the cause named in the `boot.log` tail and retry the same disk.
+</Accordion>
+
+<Accordion title="Start fails with 'Another VM start is already in progress'">
+  VM starts are serialized by `~/.kiln/vm-start.lock`, which contains the starting process's pid and is removed when that start finishes. If the pid in the file belongs to a process that is no longer running, Kiln replaces the stale lock automatically on the next start — so manual removal is only needed if a start is wedged in a way Kiln cannot clear. Confirm no VM start is actually running (and the pid in the file is gone), then delete `~/.kiln/vm-start.lock` and retry. Never remove it while a start you launched is still in progress.
+</Accordion>
+
 <Accordion title="A host port is already in use">
   Published ports bind to `127.0.0.1`. Check the port with `lsof -nP -iTCP:<port> -sTCP:LISTEN` or the **Open Ports** panel and choose a different host port. The VM's SSH port is `55229`.
 </Accordion>

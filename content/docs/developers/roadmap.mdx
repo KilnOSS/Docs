@@ -24,6 +24,7 @@ The items on this page are **not shipped features**. They describe Kiln's limits
 - **Docker bind mounts are read-only by default.** Live read-write access is limited to at most eight configured roots and requires a VM restart to change.
 - **Docker Compose staging limits.** Projects over 2 GiB, projects that are the home directory (or contain it), and Compose files referencing remaining Mac-only paths are refused. `up` is always detached and only a small flag allow-list is supported.
 - **Apple Compose is a subset.** `config`, `up`, `ps`, `stop`, and `down`; supports `image:` and `build:` (`context`, optional `dockerfile`). `profiles`, `deploy`, `logging`, `secrets`, `configs`, `develop`, and `watch` are accepted for compatibility so real-world Compose files parse cleanly (Apple Container still runs a single instance per service with its own defaults).
+- **Dev Containers are an engine MVP.** `devcontainer up`/`config` (Apple by default, Docker only when named, never a silent fallback) honor `image` or `build.context`/`build.dockerfile`, `workspaceFolder`, short- and long-syntax `mounts`, loopback `forwardPorts`, `containerEnv`, `remoteUser`, an allow-listed `runArgs`, and `postCreateCommand`. `features`, `customizations`, other lifecycle hooks, and `remoteEnv` are warned-and-ignored; `initializeCommand` and `workspaceMount` are refused. There is no in-app Dev Containers UI yet. See [Dev Containers](/docs/user/devcontainers).
 - **Keychain credential vault.** Kiln includes `CredentialVault` (macOS Keychain under `com.kiln.registry`) and can run registry login/logout on both runtimes, passing passwords on stdin without saving plaintext. Each runtime still keeps its own credential store, and Kiln does not inject credentials into builds or Compose.
 
 ### Docker VM–only features
@@ -51,9 +52,9 @@ These are future directions, not commitments or schedules:
 | Direction | Status |
 | --- | --- |
 | Broaden live file sharing beyond the current configured-root model | Listed short term |
-| Improve VM recovery and resource controls | Listed short term |
+| Improve VM recovery and resource controls | VM recovery and host-capacity validation implemented: running/unreachable/stopped classification, stale runtime cleanup that never touches the guest disk, `~/.kiln/vm-start.lock` start serialization, a bounded 30s boot wait surfacing the `boot.log` tail, and boot-time refusal of more CPUs than the Mac has or more RAM than half the host's. Broader resource controls remain listed short term |
 | In-app runtime updates (Apple Container CLI and Docker VM Engine) | Listed short term |
-| Continue Dev Containers support | Listed short term |
+| Continue Dev Containers support | Engine MVP implemented (see [Dev Containers](/docs/user/devcontainers)); broader support — Features, app UI, ignored lifecycle hooks — remains listed short term |
 | Opt-in remote hosts | Listed short term |
 | Git-to-environment workflows | Future work |
 | Finder integration | Future work |

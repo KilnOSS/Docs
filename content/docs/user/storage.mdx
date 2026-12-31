@@ -89,6 +89,10 @@ Two more cleanup actions live in **Runtime Actions** for both runtimes:
 - **Trim Disk** — **Docker VM:** runs `sudo -n fstrim -av` in the guest so the sparse disk image on your Mac can reuse blocks the guest filesystem no longer needs. **Apple Container:** runs `container clean` on every running container to reclaim free blocks in their filesystems; this requires Apple Container **1.4.1 or newer** (older CLIs report an explicit upgrade error, and with no running containers the action just reports nothing to trim).
 - **Clean Share Cache** removes Kiln's staged bind-mount cache under `~/.kiln/shares` and reports how many entries and bytes were freed. This is used by Docker mounts and Apple Compose relative binds; running containers keep their mounts, and the next run stages files again on demand.
 
+### Staged share caching
+
+Staging a bind mount starts with a read-only pass that hashes the source: file names, types, link targets, and file bytes. If that digest names a tree Kiln already published under `~/.kiln/shares`, the run reuses it untouched — no copy is made. That is why re-running the same container or Compose project with the same bind mount is now fast. Hashing the bytes (rather than trusting size or modification time) means an edit always restages correctly, even a same-size edit whose timestamp was restored; the probe applies the same refusals as the copy, so a link that escapes the folder — or dangles — is still rejected instead of being served from cache. Only a changed, new, incomplete, or cleaned tree is copied, under the digest of the bytes actually written. See [Live file shares](/docs/user/docker-vm#live-file-shares).
+
 <Callout type="warn" title="Apple Container version requirements">
   Per-type pruning, full Unused Resources pruning, Build Cache pruning, and Clean Share Cache work on both runtimes. Apple Trim Disk requires Apple Container 1.4.1 or newer, and **Commit to Image…** requires 1.6.0 or newer; Kiln returns an explicit `unsupported` error naming the required version instead of falling back to another runtime.
 </Callout>

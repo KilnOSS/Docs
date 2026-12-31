@@ -1,0 +1,103 @@
+---
+title: Dev Containers
+description: Bring a workspace up from its devcontainer.json — the supported fields, the explicit Apple/Docker provider choice, and the MVP limits.
+icon: Container
+---
+
+import { Cable, FileCode2, TriangleAlert } from 'lucide-react';
+
+Kiln's engine can parse a project's `devcontainer.json` and bring the workspace up as one detached, named container. This is an engine action (run it from a checkout or build) — there is no Dev Containers sheet in the app yet.
+
+The provider is always explicit. Apple Container is the default; Docker is used only when you name it. There is never a silent fallback between the two runtimes, whichever way the action is spelled, and every reply names the provider that was used.
+
+## Finding the config
+
+Pass an absolute path to any of:
+
+- the workspace folder (looks for `.devcontainer/devcontainer.json`, then `.devcontainer.json` at its root),
+- the `.devcontainer` folder itself,
+- the `devcontainer.json` or `.devcontainer.json` file itself.
+
+If both `.devcontainer/devcontainer.json` and `.devcontainer.json` exist, Kiln refuses rather than guess. The config file must live inside the workspace (or its `.devcontainer` folder). JSONC comments and trailing commas are tolerated, and the file is capped at 256 KiB.
+
+## Actions
+
+```sh title="Preview, then bring the workspace up"
+kiln-engine devcontainer config /path/to/project
+kiln-engine devcontainer up /path/to/project
+kiln-engine devcontainer up /path/to/project docker
+```
+
+`config` is a dry run: it parses and validates the file and prints the plan — provider, container name, image or build, mounts, forwarded ports, and any warnings — without making runtime calls. `up` builds or pulls the image, starts the container detached, registers any forwarded ports, and then runs `postCreateCommand`. Docker selected this way requires the Docker VM to already be running.
+
+The provider-first spellings name the same provider explicitly:
+
+```sh title="Provider-first spellings"
+kiln-engine apple devcontainer-up /path/to/project
+kiln-engine docker devcontainer-config /path/to/project
+```
+
+The container is named `kiln-dev-<slug>-<hash>` (the `name` field or workspace folder, slugified, plus a short hash of the workspace path) and labelled `com.kiln.devcontainer=true`. `up` pulls the image only when the provider doesn't already have it; a `build` reuses the existing Apple/Docker build machinery. If a `postCreateCommand` step fails, Kiln reports which step failed and leaves the container (and any Docker port forwards) running so you can inspect and fix it — nothing is auto-deleted.
+
+## Supported fields
+
+| Field | Behavior |
+| --- | --- |
+| `name` | Display name; also seeds the container name. |
+| `image` | Image to run — or use `build` instead. Setting both is an error. |
+| `build.context`, `build.dockerfile` | Build context (defaults to the config folder) and Dockerfile (defaults to `Dockerfile` in the context; must be inside the context). `build.args`, `build.target`, `build.cacheFrom`, and `build.options` are refused. |
+| `workspaceFolder` | Container path the workspace is mounted at. Defaults to `/workspaces/<folder-name>`. |
+| `mounts` | Extra mounts (below). At most 16, plus the workspace. |
+| `forwardPorts` | Ports published on loopback (below). At most 16. |
+| `containerEnv` | Environment set at container create. At most 64 entries. |
+| `remoteUser` / `containerUser` | Container user passed as `--user`. `remoteUser` wins when both are set. |
+| `runArgs` | Allow-listed extra arguments only (below). |
+| `postCreateCommand` | Runs after start, through `exec` (below). |
+| `overrideCommand` | Boolean, default `true`: appends `sleep infinity` as the container command. `false` keeps the image's own command. |
+
+Only three variables are expanded in host paths: `${localWorkspaceFolder}`, `${localWorkspaceFolderBasename}`, and (where a `workspaceFolder` is known) `${containerWorkspaceFolder}`. Anything else — including `${localEnv:...}`, which would leak host environment values — is refused.
+
+<Callout type="warn" title="Fields that are ignored or refused">
+  `features`, `customizations`, `onCreateCommand`, `updateContentCommand`, `postStartCommand`, `postAttachCommand`, `remoteEnv`, `shutdownAction`, `hostRequirements`, `overrides`, `portsAttributes`, `appPort`, and a `waitFor` other than `postCreateCommand` are reported as warnings and ignored — never silently dropped. `initializeCommand` (it would run on your Mac) and `workspaceMount` are refused outright, as are non-allow-listed `build.*` options above.
+</Callout>
+
+## Mounts and the workspace
+
+The workspace itself is always mounted read-write at `workspaceFolder` — on Apple Container as a live host bind; on the Docker VM through the usual share machinery, so it is a **staged read-only snapshot** unless the folder sits under a configured [live read-write share](/docs/user/docker-vm#live-file-shares). An explicit mount identical to the workspace mount is deduplicated, and overlapping mount targets are refused.
+
+`mounts` entries accept both forms:
+
+- Short syntax: `source:target[:ro|rw]`.
+- Long syntax: `type=bind|volume,source=…,target=…[,readonly]`.
+
+A bare word (`cache-data:/cache`) is a named volume; an absolute path or a path with `/` (`./extra:/extra`) is a host folder resolved against the workspace. `~` is not expanded. Mount targets must be absolute container paths, and neither they nor `workspaceFolder` may cover reserved paths (`/proc`, `/sys`, `/dev`, `/mnt/kiln`, `/mnt/kiln-rw`). Sensitive folders such as `~/.ssh` may be mounted read-only but never read-write.
+
+## Forwarded ports
+
+Entries are numbers, `"port"`, `"host:port"`, or `"127.0.0.1:host:port"` — loopback only; any other bind address is refused, and a host port may appear only once. On Apple Container the port is published directly on `127.0.0.1`. On Docker, host and container ports must both be 1024 or higher (the host port also can't be the VM's SSH port, and 2375/2376 can't be container ports), the port is published inside the guest, and Kiln's forward ledger puts the loopback listener on your Mac.
+
+## postCreateCommand
+
+Accepted forms match the spec: a string (run through `sh -lc` in the container), an array of strings (one command run directly), or an array of string arrays (run in order). At most 16 commands, 32 tokens per command. Each step runs with `exec` against the started container; a failure stops there and leaves the container running.
+
+## runArgs allow-list
+
+Only benign options pass through, as separate arguments: `--init`, `--env`/`-e` (must be `KEY=value`, never a bare key that would inherit your host environment), `--label`/`-l` (must be `KEY=value`, and cannot override Kiln's own devcontainer label), `--user`/`-u`, `--workdir`/`-w`, `--hostname`, and `--dns` (must be an IP address). At most 32 arguments. Anything that would widen host access — `--privileged`, extra `-v`/`--mount`, `-p`/`--publish`, `--network`, `--device`, `--cap-add`, `--entrypoint`, `--name`, `--env-file`, and so on — is refused with a pointer to the supported devcontainer field instead.
+
+## Limits
+
+- Config file: 256 KiB. Mounts: 16 (plus the workspace). Forwarded ports: 16. `containerEnv`: 64 entries of at most 4096 bytes each. `runArgs`: 32 entries of at most 512 bytes each. `postCreateCommand`: 16 commands of at most 32 tokens (a shell string up to 8 KiB).
+
+## If something goes wrong
+
+- **Both config locations exist:** remove or rename one — Kiln won't guess which devcontainer you mean.
+- **Unsupported field:** the error names the field (for example `initializeCommand` or `build.args`). Remove it, or run a plain container instead.
+- **Docker selected but the VM is stopped:** start the Docker VM first. Kiln never falls back to Apple Container.
+- **A port is refused on Docker:** host and container ports must be at least 1024, the host port can't be 55229, and container ports 2375/2376 are reserved. Publishing below 1024 works on Apple Container only.
+- **Files don't appear live on Docker:** the workspace is a staged snapshot unless it is under a live read-write share. Add it under **Settings → Live file shares**, restart the VM, and re-run.
+
+<Cards>
+  <Card icon={<FileCode2 />} title="Docker Compose" description="The other project-file workflow, and where its staging rules match." href="/docs/user/compose" />
+  <Card icon={<Cable />} title="Docker VM file shares" description="Staged snapshots versus live read-write roots behind Docker mounts." href="/docs/user/docker-vm#live-file-shares" />
+  <Card icon={<TriangleAlert />} title="Troubleshooting" description="Boot, port, and bind-mount fixes." href="/docs/user/troubleshooting" />
+</Cards>

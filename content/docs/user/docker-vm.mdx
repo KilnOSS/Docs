@@ -69,6 +69,8 @@ Open **Settings → Docker VM** (`⌘,`) to change how much of your Mac the VM c
 
 Click **Auto (Recommended)** to fill in half the host's CPU cores (at least 2, up to 8) and a quarter of the host's memory rounded down to a 512 MiB step (at least 2048 MiB, up to 8192 MiB). Click **Save**, then stop and restart the VM for the new values to apply. Changing resources never resizes a running guest. If you enter an out-of-range or non-numeric value, the engine ignores that field and falls back to 2 CPUs and 2048 MiB.
 
+Even values inside those ranges are checked against your Mac when the VM starts: the engine refuses a `vm.json` that requests more CPUs than this Mac has physical cores, or more memory than **half the host's RAM**. The error names the requested and host numbers — lower `cpus` or `memoryMiB` in `~/.kiln/vm.json` and start again. The refusal happens before QEMU launches, so the guest disk is untouched. (If the engine cannot read the host's total RAM, it imposes no memory cap rather than guessing one.)
+
 **Settings → Docker VM** also has an **Auto-start Docker API socket on launch (~/.kiln/docker.sock)** toggle. It is off by default; when enabled, Kiln runs the socket start action at launch (the Docker VM must already be running). See [Docker API socket and the `kiln` context](#docker-api-socket-and-the-kiln-context).
 
 Per-container CPU and memory presets are an Apple Container feature. Docker containers use the VM's guest defaults, so size the VM instead of individual containers.
@@ -77,7 +79,7 @@ Per-container CPU and memory presets are an Apple Container feature. Docker cont
 
 The Docker daemon runs inside the guest and can't see your Mac paths. Kiln handles bind mounts in two ways:
 
-- **By default, bind mounts are staged read-only.** Kiln copies the folder into a private, content-addressed cache, mounts it over 9p, and gives Docker only the guest path. Kiln never rewrites a staged folder; if the source changes, the next run creates a new staged copy.
+- **By default, bind mounts are staged read-only.** Kiln copies the folder into a private, content-addressed cache, mounts it over 9p, and gives Docker only the guest path. Kiln never rewrites a staged folder; if the source changes, the next run creates a new staged copy. Before copying, Kiln hashes the source bytes and reuses the already-staged tree when nothing changed, so re-running the same bind mount is fast; an edit — even a same-size one with its timestamp restored — hashes differently and always restages. See [Volumes and networks](/docs/user/storage#staged-share-caching).
 - **Live read-write sharing is opt-in.** In **Settings → Live file shares**, add up to **eight** non-overlapping folders, click Save, and restart the VM. Bind mounts that fall inside one of those roots are served live instead of going through the read-only cache.
 
 The same settings are stored in `~/.kiln/vm.json`:
@@ -153,6 +155,20 @@ docker ps
 - If the VM is stopped, `docker --context kiln` fails. Start the VM and start the Docker socket again.
 - Published container ports are forwarded on the Mac side and re-applied around container restarts.
 
+## Recovering a stuck or crashed VM
+
+When you start the VM, Kiln first classifies the state it finds:
+
+- **Running** — the recorded QEMU pid is alive and its QMP monitor answers. Kiln reuses that instance.
+- **Unreachable** — the pid is alive but QMP is silent: QEMU is up (or hung) and still owns the guest disk. Kiln refuses to start a second QEMU over the same disk and reports the hung state with the tail of `~/.kiln/boot.log`. Wait for it to respond, or stop the VM first. (If the recorded pid was reused by an unrelated process after QEMU died, Kiln treats the pid file as stale instead.)
+- **Stopped** — no live pid. Kiln clears only stale runtime leftovers — `qmp.sock`, `vm.pid`, and stale SSH control sockets — then boots against the same disk.
+
+That cleanup never touches the guest disk, `boot.log`, `vm.json`, or your SSH keys. Recovery is restarting QEMU against the same disk, never deleting your data to make a restart work.
+
+Starts are also serialized with a lock at `~/.kiln/vm-start.lock`, so two engine processes can't race a second QEMU onto one disk. A lock whose holder process is gone is replaced automatically; a live holder makes the second start fail fast with a "wait for it to finish" error. See [Troubleshooting](/docs/user/troubleshooting) for the manual-removal note.
+
+After QEMU launches, Kiln waits a bounded 30 seconds before reporting. If QEMU exits during boot, or its QMP monitor never answers, the start fails with the last lines of `boot.log` and leaves the disk unmodified — fix the cause and retry the same disk. A guest that is alive but still provisioning past 30 seconds is reported as still starting (with the last SSH/Docker error) rather than as a failure; the first boot's Docker installation can take a few minutes beyond that.
+
 ## What the VM doesn't do
 
 - It isn't a general-purpose Linux desktop. Use [Linux machines](/docs/user/machines) for standalone VMs.
@@ -162,7 +178,7 @@ docker ps
 
 ## If something goes wrong
 
-- **First boot fails:** read `~/.kiln/boot.log` for the failing step. Make sure QEMU is installed and the Mac has network access.
+- **First boot fails:** the error already includes the tail of `~/.kiln/boot.log` showing the failing step. Make sure QEMU is installed and the Mac has network access. See [Recovering a stuck or crashed VM](#recovering-a-stuck-or-crashed-vm).
 - **Resource changes don't apply:** save in Settings, then stop and restart the VM. The running guest isn't resized.
 - **`docker --context kiln` can't connect:** the VM must be running and the Docker socket must be started. The `kiln` context is a separate step.
 - **A bind mount is read-only:** add its folder under Live file shares, save, and restart the VM. See [Troubleshooting](/docs/user/troubleshooting).
