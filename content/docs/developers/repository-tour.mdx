@@ -31,8 +31,8 @@ The repository has no Xcode project and no generated workspace configuration. `b
 | File / folder | Role |
 | --- | --- |
 | `KilnApp.swift` | App entry, window scenes, menu commands and shortcuts (`⌘K`, file/edit/view/runtime menus), Settings scene. |
-| `Workspace.swift` | The main window state machine: selected page/runtime, tables, sheets, action dispatch to the engine, inventory refresh and invalidation. |
-| `Inventory.swift` | `Reply` decoding, engine process runner, and the coalescing inventory cache. |
+| `Workspace/` | The main window state machine: selected page/runtime, tables, sheets, action dispatch to the engine, inventory refresh and invalidation. |
+| `Inventory/` | `Reply` decoding, engine process runner, and the coalescing inventory cache. |
 | `UpdateChecker.swift` | GitHub `releases/latest` check (10-second timeout, semantic-version comparison, release notes truncated to 600 characters). Called at launch when the auto-check preference is on and on demand; surfaces release notes with Download/Later, never downloads or installs. |
 | `CredentialVault.swift` | Keychain generic-password helper for service `com.kiln.registry` (save/load/delete/list). Compiled into the app, but the current registry-login flow does not call it and passes the password on stdin to the runtime's own credential store. |
 | `LocalDomains.swift`, `DomainsProxy.swift` | Local CA/certificates, resolver/keychain installer, loopback HTTP/HTTPS proxy and DNS responder. |
@@ -52,17 +52,17 @@ The repository has no Xcode project and no generated workspace configuration. `b
 | `engine/pty.rs`, `engine/frame.rs`, `engine/base64.rs` | Interactive PTY sessions, frame encoding for streaming/PTY traffic over stdout, and base64 support. |
 | `engine/stream.rs` | `logs-follow` streaming frames. |
 | `providers/mod.rs` | Command construction for both providers, error-code classification, removal mapping, interactive command building, `kiln` context creation. |
-| `providers/vm.rs` | Docker VM config (`vm.json`), QEMU launch, SSH options/multiplexing, disk/seed readiness, `docker-prefix` caching, live-share roots and stable guest paths. |
-| `providers/apple.rs` | Apple-specific helpers: build argv, launch flags, JSON stats normalization, copy path resolution, logs options, disk summaries. |
-| `providers/share.rs` | Read-only 9p staging into `~/.kiln/shares`, bind-argument rewriting, Docker run argument splitting, and cache cleanup. |
+| `providers/vm/` | Docker VM config (`vm.json`), QEMU launch, SSH options/multiplexing, disk/seed readiness, `docker-prefix` caching, live-share roots and stable guest paths. |
+| `providers/apple/` | Apple-specific helpers: build argv, launch flags, JSON stats normalization, copy path resolution, logs options, disk summaries. |
+| `providers/share/` | Read-only 9p staging into `~/.kiln/shares`, bind-argument rewriting, Docker run argument splitting, and cache cleanup. |
 | `providers/forward.rs` | QMP host-forward ledger (`~/.kiln/forwards.json`), port validation, activation/deactivation/removal. |
 | `providers/compose.rs` | Docker Compose staging into the guest, verb/flag allow-lists, service-name validation, published-port forwarding. |
 | `providers/apple_compose/` | Strict Compose subset parser (`yaml.rs`), typed model (`model.rs`), planner (`plan.rs`), and per-project state (`state.rs`). |
 | `providers/build.rs` | Docker image builds from a host context: `.dockerignore` handling via `context.rs`, 2 GiB cap, tar over SSH stdin. |
 | `providers/checkpoint.rs` | CRIU / experimental daemon config enablement in the guest, with rollback on failure. |
-| `providers/k8s.rs` | k3s install/start/stop/disable, loopback API tunnel, kubeconfig rewriting, pods/services/logs, port forwards. |
+| `providers/k8s/` | k3s install/start/stop/disable, loopback API tunnel, kubeconfig rewriting, pods/services/logs, port forwards. |
 | `providers/socket.rs` | Kiln-owned Docker API socket: detached SSH `-N -L` forward, owner-only paths, pidfile checks. |
-| `providers/machine.rs` | Standalone QEMU Linux machines: lifecycle, snapshots, clone, export/import, devices, resources, SSH config, logs. |
+| `providers/machine/` | Standalone QEMU Linux machines: lifecycle, snapshots, clone, export/import, devices, resources, SSH config, logs. |
 | `context.rs` | Build-context tar creation and `.dockerignore` matching (patterns, negation, anchoring, `.git`/`.kiln` always excluded). |
 
 <Callout type="info" title="Modules, not fixed file names">

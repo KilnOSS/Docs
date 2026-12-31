@@ -12,7 +12,7 @@ Kiln needs very little environment configuration. The app runs as a normal macOS
 
 | Variable | Read by | Purpose |
 | --- | --- | --- |
-| `HOME` | Engine (`providers/vm.rs`, machine provider, share code) | Locates `~/.kiln` for the Docker VM, machines, shares, and domains. The engine has no separate home override; `KILN_HOME` is **not** read by the engine. |
+| `HOME` | Engine (`providers/vm/`, machine provider, share code) | Locates `~/.kiln` for the Docker VM, machines, shares, and domains. The engine has no separate home override; `KILN_HOME` is **not** read by the engine. |
 | `PATH` | Engine, indirectly | Used only to resolve the host `docker` CLI when creating the optional `kiln` Docker context (`docker context inspect/create`). All other host tools use fixed paths (`/usr/bin/ssh`, `/bin/bash`, `/usr/bin/openssl`, `/opt/homebrew/bin/qemu-*`, `/usr/local/bin/container`). |
 | `DOCKER_HOST` | Your own Docker CLI tools | Set to `unix://$HOME/.kiln/docker.sock` (or `d.sock`) to talk to the Kiln Docker VM without a context. The menu bar extra can copy this value. Kiln itself does not read it to find Docker. |
 

@@ -42,17 +42,17 @@ flowchart LR
 
 | Path | Written by | Notes |
 | --- | --- | --- |
-| `vm.json` | Engine (`providers/vm.rs`) / Settings UI | Optional. Accepts `cpus` or `vcpus` (1–8), `memoryMiB` or `memory` (1024–8192), `shareRw`, and `shareRws` (up to 8). Invalid numeric fields fall back individually. Restart the VM to apply. |
+| `vm.json` | Engine (`providers/vm/`) / Settings UI | Optional. Accepts `cpus` or `vcpus` (1–8), `memoryMiB` or `memory` (1024–8192), `shareRw`, and `shareRws` (up to 8). Invalid numeric fields fall back individually. Restart the VM to apply. |
 | Docker VM disk and provisioning files | `runtime/provision.sh` invoked by `vm::start` | `ubuntu.img` is verified against the feed's `SHA256SUMS` before use. `seed.iso` is rebuilt when missing or older than `id_ed25519.pub`. |
 | `forwards.json` | Engine (`providers/forward.rs`) | `0600`, rewritten atomically. Rows without a valid container, port, or protocol are dropped on load, so a corrupt file degrades to no forwards. |
 | `docker.sock` / `d.sock` | Engine (`providers/socket.rs`) | `0600`, inside `0700` `~/.kiln`. Falls back to `d.sock` when the full `docker.sock` path would exceed the 104-byte Unix socket limit. `docker.sock.pid` is verified before stopping. |
-| `shares/` | Engine (`providers/share.rs`) | Content-addressed staged copies (`0700` directories, `0600` files). Never rewritten in place; a changed source gets a new ID. `clean-shares` removes entries and reports bytes reclaimed. |
-| `kernel-install.pid`, `kernel-install.log` | Engine (`providers/apple.rs`) | Written only when Apple Container's default kernel is missing on `boot`. The detached `container system kernel set --recommended --force` process records its PID and download output here; a stale PID is ignored unless the live process is `container`. |
+| `shares/` | Engine (`providers/share/`) | Content-addressed staged copies (`0700` directories, `0600` files). Never rewritten in place; a changed source gets a new ID. `clean-shares` removes entries and reports bytes reclaimed. |
+| `kernel-install.pid`, `kernel-install.log` | Engine (`providers/apple/`) | Written only when Apple Container's default kernel is missing on `boot`. The detached `container system kernel set --recommended --force` process records its PID and download output here; a stale PID is ignored unless the live process is `container`. |
 | `domains/` | App (`LocalDomains.swift`) | Created only by the explicit **Install** action, which generates the local CA and leaf certificate; the HTTPS listener only starts once that certificate exists. Keys and `leaf.p12` are `0600`; the directory is re-asserted `0700`. Uninstall removes this directory. |
 | `compose/<project>.json` | Engine (`providers/apple_compose/state.rs`) | `0600`, written via temp file + rename. Records the project's config hash, networks, volumes, and containers (status, health, stop grace) that Kiln created. `down` deletes only these. |
-| `k8s/…` | Engine (`providers/k8s.rs`) | `kubeconfig` and state are written atomically with owner-only permissions. `kubeconfig` is never copied to `~/.kube/config`. Disabling Kubernetes removes the state files and forwards directory; the user's kubeconfig is never touched. |
-| `machines/<name>/…` | Engine (`providers/machine.rs`) | Protected by `machines/.lock` during mutations. `machine.json` has `"schema": 1`, `"backend": "qemu"`, `"arch": "arm64"`. Export packages contain `machine.json`, `base.qcow2`, and `disk.qcow2`, and omit the host SSH private key. |
-| `images/` | Engine (`providers/machine.rs`) | Shared pinned Ubuntu cloud image(s), named `<sha256>-<distro>-<version>-arm64.img`. |
+| `k8s/…` | Engine (`providers/k8s/`) | `kubeconfig` and state are written atomically with owner-only permissions. `kubeconfig` is never copied to `~/.kube/config`. Disabling Kubernetes removes the state files and forwards directory; the user's kubeconfig is never touched. |
+| `machines/<name>/…` | Engine (`providers/machine/`) | Protected by `machines/.lock` during mutations. `machine.json` has `"schema": 1`, `"backend": "qemu"`, `"arch": "arm64"`. Export packages contain `machine.json`, `base.qcow2`, and `disk.qcow2`, and omit the host SSH private key. |
+| `images/` | Engine (`providers/machine/`) | Shared pinned Ubuntu cloud image(s), named `<sha256>-<distro>-<version>-arm64.img`. |
 
 ## Local domains system files
 

@@ -13,8 +13,8 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 | Layer | Files | Responsibility |
 | --- | --- | --- |
 | Entry & commands | `KilnApp.swift`, `Models/Command.swift` | Scenes, Settings scene, menu bar extra, menu commands and keyboard shortcuts, command registry used by the `⌘K` palette. |
-| Window state | `Workspace.swift` | The main window state machine: selected page and runtime, table selections, sorting, active sheets, action dispatch to the engine, inventory refresh/invalidation, batch rules. |
-| Engine bridge | `Inventory.swift`, `Models/EngineStream.swift` | `Reply` decoding, spawning `kiln-engine` with an argument array, timeouts, output retention, coalescing cache, streaming log frames. |
+| Window state | `Workspace/` | The main window state machine: selected page and runtime, table selections, sorting, active sheets, action dispatch to the engine, inventory refresh/invalidation, batch rules. |
+| Engine bridge | `Inventory/`, `Models/EngineStream.swift` | `Reply` decoding, spawning `kiln-engine` with an argument array, timeouts, output retention, coalescing cache, streaming log frames. |
 | Feature models | `Models/*` | Pure, testable Swift types: `Row`, `Machine`, `Checkpoint`, `ContainerBatch`, `ContainerDashboard`, `DockerVMSettings`, `K8s`, `OpenPort`, `LogRing`, `LogStream`, `PTYSession`, `TerminalBuffer`, `VTParser`, `PTYProtocol`. |
 | Views | `Views/*` | `Sidebar`, `WorkspaceToolbar`, `ResourceTable`, `SettingsView`, `Sheets`, `LogSheet`, `TerminalSheet`/`TerminalView`, `LiveStats`, `ContainerDashboardView`, `StorageSheet`, `OpenPortsSheet`, `Kubernetes`, `Machines`, machine sheets, `QuickDatabaseSheet`, `ContainerImportSheet`, `CommandPalette`, `MenuBarView`, `Glass`, `States`. |
 | Local domains | `LocalDomains.swift`, `DomainsProxy.swift` | Local CA and wildcard leaf, resolver/keychain installer, loopback HTTP/HTTPS proxy, DNS responder. |
@@ -23,7 +23,7 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 
 ## Spawning the engine
 
-`Inventory.swift` locates the **bundled** `kiln-engine` inside `Kiln.app/Contents/MacOS`, launches it with `Process` and an explicit argument array (no shell), and reads stdout/stderr concurrently. Key limits mirror the engine and protect the app from malformed replies:
+`Inventory/` locates the **bundled** `kiln-engine` inside `Kiln.app/Contents/MacOS`, launches it with `Process` and an explicit argument array (no shell), and reads stdout/stderr concurrently. Key limits mirror the engine and protect the app from malformed replies:
 
 - Listing calls time out after **30 seconds**; boot, pull, compose, builds, and other slow mutations get **600 seconds** to match the engine ceiling.
 - Stored reply text is capped at **512 KiB**, keeping the tail for errors and truncation notices.
