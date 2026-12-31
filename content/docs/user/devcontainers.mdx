@@ -14,6 +14,14 @@ The provider is always explicit. Apple Container is the default; Docker is used 
 
 Open **Containers**, then click **Dev Container…** in the toolbar. Pick the project folder (exactly one of `.devcontainer/devcontainer.json` or `.devcontainer.json` must exist — Kiln refuses to guess if both do), choose **Apple Container** or **Docker VM**, and click **Preview** to see the plan the engine validates: name, container, image or build, user, workspace mount, forwarded ports, mounts, and a separate **Warnings** section for anything ignored. **Up** builds or pulls, starts the container, publishes the loopback ports, and runs `postCreateCommand`, then refreshes the container list. If a `postCreateCommand` step fails, the container is left running for inspection and the error says which step failed. There is no down action yet — stop or remove the named container with the usual container actions.
 
+<Screenshot
+  src="/screenshots/devcontainers.png"
+  alt="The Dev Container sheet in Kiln with a project folder selected, Apple Container chosen as the provider, and the previewed plan showing the name Docs Fixture, container kiln-dev-docs-fixture-9aa93ed1, provider Apple Container, and image postgres:17-alpine."
+  caption="The Dev Container sheet after Preview: the validated plan before anything is started."
+  width={1600}
+  height={1000}
+/>
+
 ## Finding the config
 
 Pass an absolute path to any of:

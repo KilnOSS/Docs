@@ -61,10 +61,10 @@ Open **Settings → Docker VM** (`⌘,`) to change how much of your Mac the VM c
 
 <Screenshot
   src="/screenshots/docker-vm-settings.png"
-  alt="The Docker VM section of Kiln Settings showing CPUs set to 2, memory set to 2,048 MiB, the allowed ranges of 1 to 8 CPUs and 1024 to 8192 MiB, and a Save button."
-  caption="Settings → Docker VM. Changes are saved to ~/.kiln/vm.json and take effect the next time the VM starts."
+  alt="The Docker VM section of Kiln Settings showing CPUs set to 2, memory set to 2,048 MiB, the allowed ranges of 1 to 8 CPUs and 1024 to 8192 MiB, a Save button, and the Live file shares section allowing up to 16 folders."
+  caption="Settings → Docker VM and Live file shares. Changes are saved to ~/.kiln/vm.json and take effect the next time the VM starts."
   width={1000}
-  height={592}
+  height={1356}
 />
 
 Click **Auto (Recommended)** to fill in half the host's CPU cores (at least 2, up to 8) and a quarter of the host's memory rounded down to a 512 MiB step (at least 2048 MiB, up to 8192 MiB). Click **Save**, then stop and restart the VM for the new values to apply. Changing resources never resizes a running guest. If you enter an out-of-range or non-numeric value, the engine ignores that field and falls back to 2 CPUs and 2048 MiB.
