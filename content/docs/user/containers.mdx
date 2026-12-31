@@ -1,6 +1,6 @@
 ---
 title: Containers
-description: Create, run, inspect, and manage containers — logs, shells, live stats, batch actions, and filesystem export.
+description: Create, run, inspect, and manage containers: logs, shells, live stats, batch actions, and filesystem export.
 icon: Container
 ---
 
@@ -30,7 +30,7 @@ The options differ by runtime:
 - **Preset:** `Small` (1 CPU, 256 MiB), `Balanced` (2 CPUs, 512 MiB), or `Apple defaults`. Use Apple defaults for memory-heavy builds and services.
 - **Network:** optionally attach the container to a named network.
 - **Volume at `/data`:** optionally mount a named volume at `/data`.
-- **Share folder…:** mount a host folder at `/workspace`. By default it is read-only, so the container can read every file in it. Turn on **Read-write access** to make it a live read-write mount; Kiln shows a destructive confirmation naming the folder before running, and refuses sensitive directories such as `~/.ssh` for read-write.
+- **Share folder…:** mount a host folder at `/workspace`. It is read-only by default, so the container can read every file in it. Turn on **Read-write access** for a live read-write mount. Kiln asks for a destructive confirmation naming the folder first, and refuses sensitive directories such as `~/.ssh` for read-write.
 - **Local TCP port:** a mapping such as `8080:80`, published on `127.0.0.1` only.
 - **Optional shell command:** appended to the launch command as `sh -c "<command>"`.
 

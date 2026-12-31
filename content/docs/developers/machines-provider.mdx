@@ -1,6 +1,6 @@
 ---
 title: Linux machines provider
-description: How the engine runs standalone QEMU guests — image pinning, disk layout, identity reset, cloning, snapshots, export/import, and device passthrough.
+description: How the engine runs standalone QEMU guests: image pinning, disk layout, identity reset, cloning, snapshots, export/import, and device passthrough.
 icon: Server
 ---
 
@@ -78,7 +78,7 @@ kiln-engine machine snapshot-delete  <name> <snapshot>
 
 - `set-resources <name> <cpus> <memoryMiB>` requires the machine to be stopped, applies the same host checks as `create`, and takes effect on the next start.
 - `set-passthrough <name> <usb vendor:product|""> <serial /dev/cu.*|"">` requires the machine to be stopped. USB IDs must be four hex digits on each side of `:` (normalized to lowercase). Serial paths must be `/dev/cu.*`, contain no whitespace or `..`, and resolve to an existing character device or symlink to one. Empty strings clear the setting. Both apply on the next start.
-- `devices` lists candidate serial devices from `/dev/cu.*` and a USB list. On macOS the USB candidate list is currently always empty — the user supplies the `vendor:product` ID directly.
+- `devices` lists candidate serial devices from `/dev/cu.*` and a USB list. On macOS the USB candidate list is currently always empty. The user supplies the `vendor:product` ID directly.
 
 <Callout type="warn" title="Passthrough access is a host permission">
   A passed-through USB or serial device is opened by QEMU running as your user. macOS may require Full Disk Access or specific device entitlements, and a device already claimed by another process cannot be attached.

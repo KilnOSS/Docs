@@ -96,7 +96,7 @@ A failed action writes one JSON object and exits with status **1**:
 | `in-use` | `is in use`, `in use by`, `already in use`, `being used`, `is using`, `active endpoints`, `has dependent`, `dependent container`, `referenced by`. |
 | `running` | `running container`, `container is running`, `is running`, `stop the container before`, `must be stopped`. |
 | `invalid` | Validation failures: `expected`, `missing`, `must be`, `must not`, `enter a`, `choose a`, `only available`, `invalid`, `unknown`, `unsupported`, `unrecognized`. |
-| `conflict` | Message beginning `conflict:` — checked after the keyword rules so a Docker `conflict: … is in use` remains `in-use`. |
+| `conflict` | Message beginning `conflict:`. Checked after the keyword rules so a Docker `conflict: … is in use` remains `in-use`. |
 | `runtime` | Fallback for any other runtime failure. |
 
 Machine-specific codes are evaluated before the generic classifier: `checksum-mismatch` (message mentions it), `port-in-use` (`ssh port` or `no free ssh port`), `timeout`, `in-use` (`already exists` or `in progress`), `running` (`is running` or `running but`), `not-found`.

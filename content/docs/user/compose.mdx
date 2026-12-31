@@ -61,7 +61,7 @@ Kiln records project state in `~/.kiln/compose/<project>.json`, which is how `st
 </Tabs>
 
 <Callout type="warn" title="The two Compose engines aren't interchangeable">
-  A file that works on the Docker VM can be rejected by the Apple subset if it uses keys outside its strict subset (`build` is supported, and `deploy`/`profiles`/`logging`/`secrets`/`configs`/`develop`/`watch` are accepted and ignored on services). On Apple Container, bind mounts are read-only unless the file explicitly sets `:rw` (absolute `:rw` paths are live; relative ones are staged copies). On the Docker VM, folders configured under Live file shares are read-write.
+  A file that works on the Docker VM can be rejected by the Apple subset if it uses unsupported keys. (`build` is supported, and `deploy`/`profiles`/`logging`/`secrets`/`configs`/`develop`/`watch` are accepted and ignored on services.) On Apple Container, bind mounts are read-only unless the file explicitly sets `:rw`. Absolute `:rw` paths are live; relative ones are staged copies. On the Docker VM, folders under Live file shares are read-write.
 </Callout>
 
 ## Run a project

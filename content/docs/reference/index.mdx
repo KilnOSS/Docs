@@ -27,10 +27,10 @@ This reference documents what the code actually accepts and writes. It is genera
 
 ## Quick conventions
 
-- **Providers** — `apple` (Apple Container, the default), `docker` (the Kiln Docker VM), and `machine` (standalone Linux machines; its own command namespace).
+- **Providers:** `apple` (Apple Container, the default), `docker` (the Kiln Docker VM), and `machine` (standalone Linux machines in their own command namespace).
 - **Providers never fall back.** Apple-only actions error on Docker and vice versa; the provider is always part of the command.
 - **JSON only for one-shot actions.** `logs-follow`, `exec -it`, `exec-shell`, `guest-shell`, and `debug-shell` use streaming/PTY frames instead of a final JSON reply.
-- **No forced removal.** Delete actions map to the runtime's plain remove command. `prune-resource <container|image|network|volume>` removes unused resources of one kind on both runtimes. Both also have `prune` (full cleanup), `prune-build-cache`, `trim`, and `clean-shares`; Apple `trim` and `commit` probe for newer CLI subcommands and return an upgrade error when unavailable.
+- **No forced removal.** Delete actions map to the runtime's plain remove command. `prune-resource <container|image|network|volume>` removes unused resources of one kind on both runtimes. Both also include `prune` (full cleanup), `prune-build-cache`, `trim`, and `clean-shares`. Apple `trim` and `commit` probe for newer CLI subcommands and return an upgrade error if they are missing.
 - **Loopback only.** Published ports, SSH forwards, the Docker socket, and local-domain listeners bind to `127.0.0.1`.
 
 ## Related guides

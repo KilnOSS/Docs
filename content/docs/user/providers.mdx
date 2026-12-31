@@ -1,6 +1,6 @@
 ---
 title: Providers compared
-description: How Apple Container, the Kiln Docker VM, and standalone Linux machines relate — and which features belong to each.
+description: How Apple Container, the Kiln Docker VM, and standalone Linux machines relate, and which features belong to each.
 icon: GitCompareArrows
 ---
 
@@ -79,7 +79,7 @@ They support cloning, portable export/import (`.kiln-machine`), offline disk sna
 | Published ports on loopback | Yes | Yes (host-side forwarding) |
 | Per-container CPU and memory presets on launch | Yes | No (containers use the VM's guest defaults) |
 | `copy` between host and container | Yes | No |
-| Named volume and network IPv6 | Yes — explicit IPv6 subnet required | Yes — optional custom subnet |
+| Named volume and network IPv6 | Yes (explicit IPv6 subnet required) | Yes (optional custom subnet) |
 | Registry login and logout | Yes | Yes |
 | Tag and push images, save/load image archives, build | Yes | Yes |
 | Container filesystem export | Yes | Yes |
@@ -92,7 +92,7 @@ They support cloning, portable export/import (`.kiln-machine`), offline disk sna
 | Connect/disconnect a container on a network | No (use Compose) | Yes |
 | Compose | Subset: config, up, ps, stop, down | Full project workflow |
 | Docker API socket and `kiln` context | No | Yes |
-| Live read-write file shares | Yes — per-launch folder at `/workspace` | Yes — up to sixteen configured roots |
+| Live read-write file shares | Yes (per-launch folder at `/workspace`) | Yes (up to sixteen configured roots) |
 | Checkpoints (CRIU) | No | Yes |
 | Kubernetes (k3s) | No | Yes |
 | Guest shell | No | Yes |

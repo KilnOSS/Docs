@@ -13,7 +13,7 @@ Kiln's design constraints (see [CONTRIBUTING.md](https://github.com/KilnOSS/Kiln
 
 ### 1. Decide which provider owns the behaviour
 
-Is this an Apple Container capability, a Docker VM capability, or a machine feature? If only one provider supports it, the action must return a clear `unsupported` error on the other — never silently do nothing or fall back.
+Is this an Apple Container capability, a Docker VM capability, or a machine feature? If only one provider supports it, the action must return a clear `unsupported` error on the other. Never silently do nothing or fall back.
 
 Provider-specific parsing stays in Rust.
 

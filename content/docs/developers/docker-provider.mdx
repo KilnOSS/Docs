@@ -1,6 +1,6 @@
 ---
 title: Docker VM provider
-description: Inside the Kiln Docker VM — provisioning, QEMU and SSH plumbing, shares, port forwarding, Compose staging, the socket bridge, Kubernetes, and checkpoints.
+description: Inside the Kiln Docker VM: provisioning, QEMU and SSH plumbing, shares, port forwarding, Compose staging, the socket bridge, Kubernetes, and checkpoints.
 icon: Container
 ---
 
@@ -58,10 +58,10 @@ Interactive sessions use an SSH TTY: `guest-shell` enters the Ubuntu guest, `exe
 
 QEMU's slirp netdev owns host listeners, so the engine adds and removes forwards through the QMP monitor on `net0`:
 
-- **Ledger** — `~/.kiln/forwards.json` records `{container, container_id, host_port, guest_port}`. QMP forwards do not survive a VM restart, so the ledger is reconciled on boot/status.
-- **Validation** — host and guest ports must be `>= 1024`; host port `55229` is reserved for SSH; guest ports `2375` and `2376` are reserved for the Docker API. A host port already owned by another container is rejected, and a short-lived `TcpListener` bind probes host conflicts before QEMU tries.
-- **Docker publishing** — inside the guest the container is published as `-p <guest>:<guest>` (the same number the user typed) plus `--add-host host.docker.internal:host-gateway`, and QEMU maps `127.0.0.1:<host>` to the guest port.
-- **Lifecycle** — `stop` deactivates and `start` re-activates a container's forwards; `restart` deactivates, restarts, and re-activates; `kill` and `delete container` forget the ledger rows. Checkpoint create runs `docker checkpoint create <container> <name>` and then deactivates the container's forwards (keeping the ledger; there is no re-activate in that action). Checkpoint restore deactivates, runs `docker start --checkpoint <name> <container>`, and re-activates after a successful start. Compose projects get their published TCP ports forwarded on `up` and forgotten on `stop`/`down`.
+- **Ledger:** `~/.kiln/forwards.json` records `{container, container_id, host_port, guest_port}`. QMP forwards do not survive a VM restart, so the ledger is reconciled on boot/status.
+- **Validation:** host and guest ports must be `>= 1024`; host port `55229` is reserved for SSH; guest ports `2375` and `2376` are reserved for the Docker API. A host port already owned by another container is rejected, and a short-lived `TcpListener` bind probes host conflicts before QEMU tries.
+- **Docker publishing:** inside the guest the container is published as `-p <guest>:<guest>` (the same number the user typed) plus `--add-host host.docker.internal:host-gateway`, and QEMU maps `127.0.0.1:<host>` to the guest port.
+- **Lifecycle:** `stop` deactivates and `start` re-activates a container's forwards; `restart` deactivates, restarts, and re-activates; `kill` and `delete container` forget the ledger rows. Checkpoint create runs `docker checkpoint create <container> <name>` and then deactivates the container's forwards (keeping the ledger; there is no re-activate in that action). Checkpoint restore deactivates, runs `docker start --checkpoint <name> <container>`, and re-activates after a successful start. Compose projects get their published TCP ports forwarded on `up` and forgotten on `stop`/`down`.
 
 `run-published` returns an `items` entry `{container, hostPort, guestPort, url}` so the UI can link to `http://127.0.0.1:<hostPort>`.
 
@@ -90,7 +90,7 @@ Two mechanisms, both rooted in `~/.kiln/shares`:
 `socket.rs` implements the opt-in Socket:
 
 - `socket` starts one detached `ssh -N -L <socket>:<guest socket>` forward to `/var/run/docker.sock` in the guest, using a Unix-domain listen socket. If the full path would exceed macOS's 104-byte `sockaddr_un.sun_path`, it falls back to `~/.kiln/d.sock`. The socket lives in `~/.kiln` (0700) with owner-only permissions.
-- `socket-stop` signals only the PID recorded in `docker.sock.pid` after verifying it belongs to the tunnel; `docker.sock.log` captures tunnel diagnostics. There is no TCP listener — the filesystem socket permission is the authentication. Access to the socket is root-equivalent **inside the guest**.
+- `socket-stop` signals only the PID recorded in `docker.sock.pid` after verifying it belongs to the tunnel; `docker.sock.log` captures tunnel diagnostics. There is no TCP listener. The filesystem socket permission is the authentication. Access to the socket is root-equivalent **inside the guest**.
 - `context` runs `docker context create kiln --description "Kiln Docker VM" --docker host=unix://<home>/.kiln/docker.sock` on the Mac. If a context named `kiln` already exists with a different endpoint, Kiln leaves it unchanged and returns an error. It never switches the active context.
 - The app's **Settings → Docker VM** toggle (`kiln.dockerSocket.autoStart`, off by default) invokes the socket start action when Kiln launches; the VM must already be running for the tunnel to connect. Manual control is via **Runtime Actions → Start/Stop Docker Socket** (the `socket`/`socket-stop` actions).
 - Shutting down the VM stops the socket tunnel and Kubernetes forwards first so no listener points at a dead guest.
@@ -99,12 +99,12 @@ Two mechanisms, both rooted in `~/.kiln/shares`:
 
 `providers/k8s/` manages an opt-in single-node k3s cluster:
 
-- **Install** — `k8s-enable` runs a root helper script over SSH stdin. It refuses non-`aarch64`, less than 4 GiB free in `/var/lib`, or active swap; it installs `iptables` and `conntrack` if missing, downloads the pinned k3s arm64 binary (`v1.37.4+k3s1`) from GitHub Releases, verifies its pinned SHA-256, installs symlinks for `kubectl`, `crictl`, and `ctr`, writes `/etc/rancher/k3s/config.yaml` (`write-kubeconfig-mode: "0600"`, node name `kiln-docker`, TLS SAN `127.0.0.1`), and installs a systemd unit that stays **disabled** and never starts at boot. An `enabled` marker is recorded under `~/.kiln/k8s`.
-- **Start/stop** — explicit `k8s-start`/`k8s-stop`; status is read on demand, never polled.
-- **API tunnel** — the API server listens on guest port 6443. Kiln's own SSH tunnel listens on `127.0.0.1:6445` and the kubeconfig is rewritten to `https://127.0.0.1:6445`, with context name `kiln-docker`. State and tunnel metadata live in `~/.kiln/k8s` (`state.json`, `kubeconfig`, `api.pid`, `api.log`, `forwards/`). The user's `~/.kube/config` is never read or modified.
-- **Inventories** — `pods` and `services` run kubectl inside the guest (or through the helper), normalize into rows, cap at 500 items, and accept `--namespace`/`--all-namespaces`. `pod-logs` supports `--container`, `--lines`, `--timestamps`, and `--previous`.
-- **Port forwards** — `k8s-forward-start <namespace> <target> <localPort> <remotePort>` validates local ports in 1024–65535 excluding 6445 and 55229, checks the local bind, starts a loopback SSH forward, and records metadata with its pidfile under `k8s/forwards`. `k8s-forward-stop <localPort>` stops only the recorded forward and refuses if it does not match.
-- **Disable** — accepts no arguments or `--delete-data`; stops forwards and the API tunnel, removes the unit/binary and (with `--delete-data`) cluster data, and reports exactly what was removed. Errors use stable `timeout:`, `unauthorized:`, `unsupported:`, `not-running:`, and `conflict:` prefixes that map directly to error codes. The app's Pods/Services status strip exposes **Install Kubernetes**, **Start Kubernetes**, **Uninstall…**, and **Kubeconfig…**; `k8s-enable`/`k8s-disable` remain the CLI equivalents.
+- **Install:** `k8s-enable` runs a root helper script over SSH stdin. It refuses non-`aarch64`, less than 4 GiB free in `/var/lib`, or active swap. It installs `iptables` and `conntrack` if missing, downloads the pinned k3s arm64 binary (`v1.37.4+k3s1`) from GitHub Releases, verifies its pinned SHA-256, and installs symlinks for `kubectl`, `crictl`, and `ctr`. It writes `/etc/rancher/k3s/config.yaml` (`write-kubeconfig-mode: "0600"`, node name `kiln-docker`, TLS SAN `127.0.0.1`) and installs a systemd unit that stays **disabled** and never starts at boot. An `enabled` marker is recorded under `~/.kiln/k8s`.
+- **Start/stop:** explicit `k8s-start`/`k8s-stop`; status is read on demand, never polled.
+- **API tunnel:** the API server listens on guest port 6443. Kiln's own SSH tunnel listens on `127.0.0.1:6445` and the kubeconfig is rewritten to `https://127.0.0.1:6445`, with context name `kiln-docker`. State and tunnel metadata live in `~/.kiln/k8s` (`state.json`, `kubeconfig`, `api.pid`, `api.log`, `forwards/`). The user's `~/.kube/config` is never read or modified.
+- **Inventories:** `pods` and `services` run kubectl inside the guest (or through the helper), normalize into rows, cap at 500 items, and accept `--namespace`/`--all-namespaces`. `pod-logs` supports `--container`, `--lines`, `--timestamps`, and `--previous`.
+- **Port forwards:** `k8s-forward-start <namespace> <target> <localPort> <remotePort>` validates local ports in 1024–65535 excluding 6445 and 55229, checks the local bind, starts a loopback SSH forward, and records metadata with its pidfile under `k8s/forwards`. `k8s-forward-stop <localPort>` stops only the recorded forward and refuses if it does not match.
+- **Disable:** accepts no arguments or `--delete-data`. It stops forwards and the API tunnel, removes the unit/binary and (with `--delete-data`) cluster data, and reports exactly what was removed. Errors use stable `timeout:`, `unauthorized:`, `unsupported:`, `not-running:`, and `conflict:` prefixes that map directly to error codes. The app's Pods/Services status strip exposes **Install Kubernetes**, **Start Kubernetes**, **Uninstall…**, and **Kubeconfig…**; `k8s-enable`/`k8s-disable` remain the CLI equivalents.
 
 ## Checkpoints
 

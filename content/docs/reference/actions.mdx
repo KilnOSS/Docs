@@ -1,6 +1,6 @@
 ---
 title: Engine actions
-description: Every kiln-engine action for the Apple and Docker providers — arguments, validation, provider availability, side effects, and reply shapes.
+description: Every kiln-engine action for the Apple and Docker providers, including arguments, validation, provider availability, side effects, and reply shapes.
 icon: ListChecks
 ---
 
@@ -38,24 +38,24 @@ For reply envelopes, limits, error codes, streaming frames, and PTY frames see [
 | `boot`, `shutdown`, `restart`, `start`, `stop`, `kill`, `inspect`, `inspect-resource`, `delete` | ✓ | ✓ |
 | `pull`, `tag`, `push`, `image-save`, `image-load`, `container-export` | ✓ | ✓ |
 | `registry-login`, `registry-logout` | ✓ | ✓ |
-| `container-import`, `volume-export`, `volume-import` | — | ✓ |
+| `container-import`, `volume-export`, `volume-import` | - | ✓ |
 | `build`, `create-network`, `create-volume` | ✓ | ✓ |
 | `run` | ✓ | ✓ |
 | `run-published` | ✓ | ✓ (via host-side forward) |
-| `launch`, `copy`, `disk json` | ✓ | — |
-| `pause`, `unpause`, `rename`, `update-limits` | — | ✓ |
+| `launch`, `copy`, `disk json` | ✓ | - |
+| `pause`, `unpause`, `rename`, `update-limits` | - | ✓ |
 | `commit` | ✓ (CLI 1.6.0+) | ✓ |
-| `network-connect`, `network-disconnect` | — | ✓ |
+| `network-connect`, `network-disconnect` | - | ✓ |
 | `exec`, `exec -it`, `exec-shell` | ✓ | ✓ |
-| `guest-shell`, `debug-shell`, `disk` (text) | — | ✓ |
+| `guest-shell`, `debug-shell`, `disk` (text) | - | ✓ |
 | `trim` | ✓ (CLI 1.4.1+) | ✓ |
 | `prune-resource` | ✓ | ✓ |
 | `prune`, `prune-build-cache`, `clean-shares` | ✓ | ✓ |
 | `logs`, `logs-follow`, `stats`, `dashboard` | ✓ | ✓ |
 | `usage` | ✓ | ✓ |
-| `socket`, `socket-stop`, `context` | — | ✓ |
-| `k8s-*`, `pods`, `services`, `pod-logs` | — | ✓ |
-| `checkpoint-list`, `checkpoint-enable`, `checkpoint-create`, `checkpoint-restore` | — | ✓ |
+| `socket`, `socket-stop`, `context` | - | ✓ |
+| `k8s-*`, `pods`, `services`, `pod-logs` | - | ✓ |
+| `checkpoint-list`, `checkpoint-enable`, `checkpoint-create`, `checkpoint-restore` | - | ✓ |
 | `compose <file> <project> <verb>` | ✓ (subset) | ✓ |
 
 ## Lifecycle and runtime
@@ -103,7 +103,7 @@ Both run detached (`--name <name>`, `-d`) and add `--add-host host.docker.intern
 
 | Provider | `run` | `run-published` |
 | --- | --- | --- |
-| **Apple** | `container run -d --name <name> <image> <extras...>` — extras follow the image as the container command. | Adds `-p 127.0.0.1:<host>:<guest>`. Host and guest ports must be 1–65535. |
+| **Apple** | `container run -d --name <name> <image> <extras...>`. Extras follow the image as the container command. | Adds `-p 127.0.0.1:<host>:<guest>`. Host and guest ports must be 1–65535. |
 | **Docker** | `docker run -d --name <name> --add-host … <options> <image> <command...>`. Options are split from the container command; bind mounts are rewritten to staged guest paths. | Validates `host` and `guest` ≥ 1024, host ≠ 55229, guest ≠ 2375/2376; checks the VM is running, that the ledger does not already assign the host port to another container, and that `127.0.0.1:<host>` is bindable. Publishes `-p <guest>:<guest>` inside the guest, asks QMP to forward `127.0.0.1:<host> → <guest>`, and records a ledger row. Returns `items: [{container, hostPort, guestPort, url}]` plus `output` (the container ID). Any failure rolls back the QMP forward and ledger row. |
 
 ### `launch` (Apple only)
@@ -217,7 +217,7 @@ Namespace, pod, container, and service names must be strict DNS labels: lowercas
 | --- | --- | --- |
 | `checkpoint-list` | `<container>` | Returns `docker checkpoint ls <container>` text in `output`. |
 | `checkpoint-enable` | none | No arguments. If experimental mode and `criu` are already present it reports that support is enabled. Otherwise refuses if any container is running, installs `criu`, atomically adds `"experimental": true` to `/etc/docker/daemon.json` (preserving mode), restarts Docker, and verifies the daemon reports experimental support. Any failure restores the previous `daemon.json` (or removes a newly created one) and restarts Docker. |
-| `checkpoint-create` | `<container> <name>` | Validates the container target and checkpoint name (1–64 chars; first alphanumeric; then letters, digits, `.`, `_`, `-`), runs `docker checkpoint create <container> <name>`, then calls `forward::deactivate <container>` — host-side listeners for that container are dropped after the checkpoint is written, and the ledger rows remain. |
+| `checkpoint-create` | `<container> <name>` | Validates the container target and checkpoint name (1–64 chars; first alphanumeric; then letters, digits, `.`, `_`, `-`). Runs `docker checkpoint create <container> <name>`, then calls `forward::deactivate <container>`. Host-side listeners for that container drop after the checkpoint is written, while the ledger rows stay. |
 | `checkpoint-restore` | `<container> <name>` | Deactivates the container's forwards, starts the container with `docker start --checkpoint <name> <container>`, then re-activates its forwards. |
 
 A new Docker VM provision includes CRIU and experimental mode from the start; `checkpoint-enable` is for VMs created before that.

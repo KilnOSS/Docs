@@ -1,6 +1,6 @@
 ---
 title: SwiftUI app internals
-description: How the native macOS shell is organised — Workspace, Inventory, feature models, views, the terminal, and the command registry.
+description: How the native macOS shell is organized: Workspace, Inventory, feature models, views, the terminal, and the command registry.
 icon: Palette
 ---
 
@@ -36,20 +36,20 @@ The app under `app/Sources` is a single SwiftUI executable compiled directly by 
 
 `Workspace` is the single source of truth for the main window:
 
-- **Pages** — Containers, Images, Volumes, Networks, Machines, Pods, and Services, each with its own inventory key and table configuration.
-- **Runtime selection** — Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations. When the Apple provider is active, `Workspace.prepareRuntime()` calls `boot` automatically (showing a loading state instead of the error view) and reloads the listing; the Docker VM is still started only on explicit request, and the two runtimes never fall back to each other.
-- **Mutations** — Actions return a result that invalidates the affected inventory and refreshes the visible page. Long-running actions show progress and can be cancelled where the underlying process allows.
-- **Batch operations** — `ContainerBatch` encodes the rule that batch start/stop/restart is only allowed when every selected container is already in the matching state; mixed selections are rejected with an explanation rather than partially applied.
-- **Sheets** — New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state. Running Docker containers also expose a **Debug shell…** sheet backed by the `debug-shell` PTY action.
+- **Pages:** Containers, Images, Volumes, Networks, Machines, Pods, and Services, each with its own inventory key and table configuration.
+- **Runtime selection:** Apple Container or the Kiln Docker VM. Switching pages or runtimes cancels or ignores stale replies via request generations. When the Apple provider is active, `Workspace.prepareRuntime()` calls `boot` automatically (showing a loading state instead of the error view) and reloads the listing. The Docker VM still starts only on explicit request. The two runtimes never fall back to each other.
+- **Mutations:** Actions return a result that invalidates the affected inventory and refreshes the visible page. Long-running actions show progress and can be cancelled where the underlying process allows.
+- **Batch operations:** `ContainerBatch` encodes the rule that batch start/stop/restart is only allowed when every selected container is already in the matching state. Mixed selections are rejected with an explanation rather than partially applied.
+- **Sheets:** New container, Quick Database, Compose, Port Forward, Open Ports, Storage, Container Import, Logs, Terminal, Checkpoints, Machine snapshots/resources/create, Kubernetes enable/logs/forward sheets are presented from workspace state. Running Docker containers also expose a **Debug shell…** sheet backed by the `debug-shell` PTY action.
 
 ## Views and platform integration
 
-- **Sidebar** — Navigation with runtime status and the provider picker; power actions are explicit.
-- **Tables** — Native `Table`-style views with sorting, multi-select, context menus, and provider-specific row actions hidden when unsupported.
-- **Toolbar** — New, Filters/Search, Open Ports, Storage, Compose, Quick Database, plus Import/Load Image where relevant.
-- **Terminal** — An embedded terminal backed by `PTYSession` and a VT parser; a separate "Copy visible screen" command (`⇧⌘C`) works without selecting text.
-- **Settings** — Docker VM resources (CPUs 1–8, memory 1024–8192 MiB in 512 MiB steps, and an **Auto (Recommended)** button) with an off-by-default auto-start Docker socket toggle, live file shares, read-only inventory cache info, Local Domains controls (the proxy auto-starts on launch when enabled), and Updates (auto-check toggle on by default plus manual check). Settings persist in `UserDefaults` under `kiln.*` keys (for example `kiln.runtime`, `kiln.domainsProxy.enabled`, `kiln.domainsProxy.port`, `kiln.dockerSocket.autoStart`, `kiln.updates.autoCheck`, `kiln.k8sNamespace`, sort state, and sidebar state).
-- **Menu bar extra** — A status item that shows "Not checked" until the user asks it to refresh, lists running containers, and offers quick actions and "Copy `DOCKER_HOST`". It never polls, boots a runtime, or removes anything.
+- **Sidebar:** Navigation with runtime status and the provider picker. Power actions are explicit.
+- **Tables:** Native `Table`-style views with sorting, multi-select, context menus, and provider-specific row actions hidden when unsupported.
+- **Toolbar:** New, Filters/Search, Open Ports, Storage, Compose, Quick Database, plus Import/Load Image where relevant.
+- **Terminal:** An embedded terminal backed by `PTYSession` and a VT parser. A separate "Copy visible screen" command (`⇧⌘C`) works without selecting text.
+- **Settings:** Docker VM resources (CPUs 1–8, memory 1024–8192 MiB in 512 MiB steps, and an **Auto (Recommended)** button) with an off-by-default auto-start Docker socket toggle, live file shares, read-only inventory cache info, Local Domains controls (the proxy auto-starts on launch when enabled), and Updates (auto-check toggle on by default plus manual check). Settings persist in `UserDefaults` under `kiln.*` keys (for example `kiln.runtime`, `kiln.domainsProxy.enabled`, `kiln.domainsProxy.port`, `kiln.dockerSocket.autoStart`, `kiln.updates.autoCheck`, `kiln.k8sNamespace`, sort state, and sidebar state).
+- **Menu bar extra:** A status item that shows "Not checked" until the user asks it to refresh. It lists running containers and offers quick actions and "Copy `DOCKER_HOST`". It never polls, boots a runtime, or removes anything.
 
 ## Local domains in the app
 

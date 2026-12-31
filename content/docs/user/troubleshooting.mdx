@@ -6,7 +6,7 @@ icon: LifeBuoy
 
 import { Bug, FileText, LifeBuoy } from 'lucide-react';
 
-Most failures show up as a readable error in the app. Behind the scenes the engine returns an error message and a stable error category (`not-running`, `unsupported`, `unauthorized`, `timeout`, `not-found`, `in-use`, `running`, `invalid`, `conflict`, or `runtime`) — see [Engine protocol](/docs/reference/engine-protocol#error-codes).
+Most failures show up as a readable error in the app. Behind the scenes, the engine returns an error message and a stable error category (`not-running`, `unsupported`, `unauthorized`, `timeout`, `not-found`, `in-use`, `running`, `invalid`, `conflict`, or `runtime`). See [Engine protocol](/docs/reference/engine-protocol#error-codes).
 
 The category tells you whether to fix state, correct your input, or read the underlying runtime output.
 
@@ -32,7 +32,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="A batch action was rejected">
-  Batch start, stop, and restart require every selected container to already be in the matching state. Mixed-state batches are rejected instead of partially applied — change the selection or act on containers individually.
+  Batch start, stop, and restart require every selected container to be in the matching state. Mixed-state batches are rejected instead of partially applied. Change the selection or act on containers individually.
 </Accordion>
 
 <Accordion title="Deleting a resource fails with 'in use' or 'running'">
@@ -40,7 +40,7 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="Registry login fails">
-  Registry login reads the password from stdin, not from a command-line flag, and Kiln doesn't save it — each provider keeps credentials in its own store (Apple Container's credential store or the Docker guest's config). For a terminal login, pipe the password: `printf '%s\n' "$TOKEN" | kiln-engine docker registry-login ghcr.io your-user`. Check the registry hostname (no scheme or path) and try **Registry Logout** first if stale credentials are cached.
+  Registry login reads the password from stdin, not from a command-line flag, and Kiln doesn't save it. Each provider keeps credentials in its own store (Apple Container's credential store or the Docker guest's config). For a terminal login, pipe the password: `printf '%s\n' "$TOKEN" | kiln-engine docker registry-login ghcr.io your-user`. Check the registry hostname (no scheme or path) and try **Registry Logout** first if stale credentials are cached.
 </Accordion>
 </Accordions>
 
@@ -60,15 +60,15 @@ The category tells you whether to fix state, correct your input, or read the und
 </Accordion>
 
 <Accordion title="Start refuses the CPUs or memory in vm.json">
-  At boot Kiln refuses values its host cannot satisfy: more CPUs than this Mac has physical cores, or more memory than half the host's RAM. The error names both numbers. Lower `cpus` or `memoryMiB` in `~/.kiln/vm.json` (or use **Auto (Recommended)** in Settings) and retry — the refusal happens before QEMU launches, so the guest disk is untouched. Values outside the absolute 1–8 CPU and 1024–8192 MiB ranges are ignored field by field and fall back to 2 CPUs and 2048 MiB. See [Resources](/docs/user/docker-vm#resources).
+  At boot, Kiln refuses values your Mac can't satisfy: more CPUs than physical cores, or more memory than half the host's RAM. The error names both numbers. Lower `cpus` or `memoryMiB` in `~/.kiln/vm.json` (or use **Auto (Recommended)** in Settings) and retry. This check happens before QEMU launches, so the guest disk stays untouched. Values outside the 1–8 CPU and 1024–8192 MiB ranges are ignored field by field and fall back to 2 CPUs and 2048 MiB. See [Resources](/docs/user/docker-vm#resources).
 </Accordion>
 
 <Accordion title="Start says the VM process is alive but not answering (hung boot)">
-  The recorded QEMU pid is alive but its QMP monitor is silent, so the guest may be hung and still owns its disk. Kiln will not boot a second QEMU over it, and the error includes the tail of `~/.kiln/boot.log`. Wait for the VM to respond, or stop it from **Runtime Actions**, then start again. A start that fails because QEMU exited or QMP never answered within 30 seconds likewise leaves the guest disk unmodified — fix the cause named in the `boot.log` tail and retry the same disk.
+  The recorded QEMU pid is alive, but its QMP monitor is silent. The guest may be hung and still owns its disk. Kiln won't boot a second QEMU over it, and the error includes the tail of `~/.kiln/boot.log`. Wait for the VM to respond, or stop it from **Runtime Actions**, then start again. If QEMU exits or QMP never answers within 30 seconds, the guest disk stays untouched. Fix the cause named in the `boot.log` tail and retry the same disk.
 </Accordion>
 
 <Accordion title="Start fails with 'Another VM start is already in progress'">
-  VM starts are serialized by `~/.kiln/vm-start.lock`, which contains the starting process's pid and is removed when that start finishes. If the pid in the file belongs to a process that is no longer running, Kiln replaces the stale lock automatically on the next start — so manual removal is only needed if a start is wedged in a way Kiln cannot clear. Confirm no VM start is actually running (and the pid in the file is gone), then delete `~/.kiln/vm-start.lock` and retry. Never remove it while a start you launched is still in progress.
+  VM starts are serialized by `~/.kiln/vm-start.lock`, which holds the starting process's pid and is removed when that start finishes. If the pid belongs to a process that is no longer running, Kiln replaces the stale lock automatically on the next start. You only need to remove it manually if a start is wedged in a way Kiln can't clear. Confirm no VM start is running (and the pid in the file is gone), then delete `~/.kiln/vm-start.lock` and retry. Never remove it while a start you launched is still in progress.
 </Accordion>
 
 <Accordion title="A host port is already in use">
@@ -175,7 +175,7 @@ If macOS blocks a download, verify its SHA-256 against the release's `.sha256` a
 
 ### Where state lives
 
-Everything Kiln owns is under `~/.kiln` (VM config, boot log, keys, shares, domains, Compose and Kubernetes state, machines, and images). See [State files](/docs/reference/state-files) for the full map. Kiln never deletes VM disks automatically — inspect before removing anything by hand.
+Everything Kiln owns is under `~/.kiln` (VM config, boot log, keys, shares, domains, Compose and Kubernetes state, machines, and images). See [State files](/docs/reference/state-files) for the full map. Kiln never deletes VM disks automatically. Inspect before removing anything by hand.
 
 ### Report a problem
 

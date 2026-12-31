@@ -41,7 +41,7 @@ Copies `Info.plist` into `.build/Kiln.app/Contents/`, compiles `app/Kiln.icon` w
 
 ### Compile the Rust engine
 
-Runs `cargo build --locked --release -j 2` in `engine/` with `RUSTFLAGS="$RUSTFLAGS -C force-unwind-tables=no"` — the release profile uses `panic = abort`, so unwind tables are dead weight in a binary spawned per request. The optimized `kiln-engine` is copied into `.build/Kiln.app/Contents/MacOS/`.
+Runs `cargo build --locked --release -j 2` in `engine/` with `RUSTFLAGS="$RUSTFLAGS -C force-unwind-tables=no"`. The release profile uses `panic = abort`, so unwind tables are dead weight in a binary spawned per request. The optimized `kiln-engine` is copied into `.build/Kiln.app/Contents/MacOS/`.
 
 </Step>
 <Step>
@@ -103,7 +103,7 @@ There is no Xcode project. Edit files under `app/Sources`, rebuild with `./build
 
 ### Provisioning changes
 
-`runtime/provision.sh` is embedded into the engine at compile time. After editing it, rebuild the engine (`./build.sh`) and re-provision a guest to test — existing VMs keep their current provisioning unless the script is applied again by the relevant action.
+`runtime/provision.sh` is embedded into the engine at compile time. After editing it, rebuild the engine (`./build.sh`) and re-provision a guest to test. Existing VMs keep their current provisioning unless the script is applied again by the relevant action.
 
 ## Packaging
 

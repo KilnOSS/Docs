@@ -1,6 +1,6 @@
 ---
 title: Repository tour
-description: A map of the Kiln repository — app sources, Rust engine modules, provisioning, scripts, workflows, and docs.
+description: A map of the Kiln repository: app sources, Rust engine modules, provisioning, scripts, workflows, and docs.
 icon: FolderTree
 ---
 
@@ -66,7 +66,7 @@ The repository has no Xcode project and no generated workspace configuration. `b
 | `context.rs` | Build-context tar creation and `.dockerignore` matching (patterns, negation, anchoring, `.git`/`.kiln` always excluded). |
 
 <Callout type="info" title="Modules, not fixed file names">
-  The engine is organized as modules rather than one file; provider-specific code lives under `providers/`. Expect modules to move as the engine evolves — start at `main.rs`'s dispatch table and follow the function.
+  The engine is organized as modules rather than one file. Provider-specific code lives under `providers/`. Expect modules to move as the engine evolves. Start at `main.rs`'s dispatch table and follow the function.
 </Callout>
 
 ## Runtime provisioning

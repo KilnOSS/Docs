@@ -8,8 +8,8 @@ import { FlaskConical, Gauge, Terminal } from 'lucide-react';
 
 Kiln has two testing layers:
 
-1. **Automated checks** that need no container runtime — Rust unit tests, Swift model tests, the app build, and signature verification. CI runs these on every change.
-2. **Manual / opt-in runtime checks** against real fixtures — never part of CI, because hosted runners have no Apple Container runtime.
+1. **Automated checks** that need no container runtime: Rust unit tests, Swift model tests, the app build, and signature verification. CI runs these on every change.
+2. **Manual / opt-in runtime checks** against real fixtures. Never part of CI, because hosted runners have no Apple Container runtime.
 
 ## Rust engine checks
 
@@ -137,12 +137,12 @@ The script creates a uniquely named namespace, Deployment, and Service for Kuber
 
 ## Benchmarks
 
-- **`scripts/benchmark.sh`** runs read-only container benchmarks and paired OrbStack comparisons. It treats OrbStack as read-only and records methodology/results in `docs/BENCHMARKS.md` and `docs/BENCHMARK-METHODOLOGY.md`. A latency claim requires a paired measurement; single medians from one loaded Mac are not comparable. OrbStack is labelled `VERIFIED` only when the active context identifies OrbStack **and** its server identity (name and version) actually answers — a context merely named `orbstack` whose daemon is unreachable is refused with that reason, instead of recording guaranteed failures against it. Apple fixture bookkeeping is cached the same way Docker's already was: one `container ls` snapshot per run (names the run creates are added to it) and one `image inspect` probe per ref, so per-fixture CLI spawns no longer sit inside the untimed harness overhead.
+- **`scripts/benchmark.sh`** runs read-only container benchmarks and paired OrbStack comparisons. It treats OrbStack as read-only and records methodology/results in `docs/BENCHMARKS.md` and `docs/BENCHMARK-METHODOLOGY.md`. A latency claim requires a paired measurement; single medians from one loaded Mac are not comparable. OrbStack is labelled `VERIFIED` only when the active context identifies OrbStack **and** its server identity (name and version) actually answers. A context merely named `orbstack` whose daemon is unreachable is refused with that reason, instead of recording guaranteed failures against it. Apple fixture bookkeeping is cached the same way Docker's already was: one `container ls` snapshot per run (names the run creates are added to it) and one `image inspect` probe per ref, so per-fixture CLI spawns no longer sit inside the untimed harness overhead.
 - **`scripts/benchmark-swift.sh`** compares optimized log and terminal workloads against `HEAD` (built by `scripts/SwiftBenchmark.swift`), reporting medians after warmup and failing on checksum differences. These are synthetic workloads; they do not measure app startup or idle power. The HEAD/checkout pair now runs ABBA-interleaved over `KILN_SWIFT_BENCH_ROUNDS` rounds (default 5, must be a positive odd integer), alternating which binary runs first each round so host drift is shared rather than charged to whichever ran second; the reported time is the median of the per-round medians. The positional argument still selects the per-binary sample count (positive odd, default 5).
 
 ## What is not tested automatically
 
-- Real runtime container lifecycles (Apple Container, Docker VM, Kubernetes, checkpoints) — manual or opt-in E2E only.
+- Real runtime container lifecycles (Apple Container, Docker VM, Kubernetes, checkpoints): manual or opt-in E2E only.
 - SwiftUI rendering, accessibility, and keyboard navigation.
 - Local Domains proxy/CA behaviour end to end.
 - Full VM provisioning from a clean state.

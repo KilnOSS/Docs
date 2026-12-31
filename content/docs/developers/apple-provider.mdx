@@ -6,7 +6,7 @@ icon: Apple
 
 import { Boxes, Cable, Globe } from 'lucide-react';
 
-Apple Container is the default provider. The engine drives Apple's CLI directly at **`/usr/local/bin/container`** — there is no VM, no daemon owned by Kiln, and no fallback to Docker.
+Apple Container is the default provider. The engine drives Apple's CLI directly at **`/usr/local/bin/container`**. There is no VM, no daemon owned by Kiln, and no fallback to Docker.
 
 ## How calls are made
 
@@ -19,7 +19,7 @@ Apple Container is the default provider. The engine drives Apple's CLI directly 
 | `boot` | probe `system status`; if not running, `system start --disable-kernel-install`; if the default kernel is missing, spawn detached `system kernel set --recommended --force` logging to `~/.kiln/kernel-install.log` |
 | `shutdown` | `system stop` |
 | `pull`, `tag`, `push` | `image pull`, `image tag`, `image push` |
-| `delete <kind> <id>` | `delete`, `image delete`, `network delete`, or `volume delete` — never forced |
+| `delete <kind> <id>` | `delete`, `image delete`, `network delete`, or `volume delete`. Never forced. |
 | `start`, `stop`, `kill`, `inspect` | direct; restart is `stop` then `start`; `stop` uses `--time <seconds>` (0–300) |
 | `logs` | `logs -n <1..=5000> <id>`; timestamps rejected on Apple |
 | `logs-follow` | `logs -f <id>` streamed as NDJSON frames |
@@ -68,8 +68,8 @@ The New Container sheet uses the legacy form for an empty or read-only folder, a
 
 ## Stats and storage normalisation
 
-- **Stats** — Apple returns a JSON array; the engine takes the first element and formats `CPU <time> · <used> / <limit> · net rx <bytes> tx <bytes> · <n> proc`. The dashboard action returns normalized fields (`cpu`, `memory`, `networkRx`, `networkTx`, `processes`) and `null` for Docker-only `health` and `restartCount`.
-- **Disk** — `disk` runs `container system df` for text output. `disk json` runs `container system df --format json`, which Apple-only; the engine projects rows and computes a summary line.
+- **Stats:** Apple returns a JSON array; the engine takes the first element and formats `CPU <time> · <used> / <limit> · net rx <bytes> tx <bytes> · <n> proc`. The dashboard action returns normalized fields (`cpu`, `memory`, `networkRx`, `networkTx`, `processes`) and `null` for Docker-only `health` and `restartCount`.
+- **Disk:** `disk` runs `container system df` for text output. `disk json` runs `container system df --format json`, which Apple-only; the engine projects rows and computes a summary line.
 
 ## Host ↔ container copy
 
@@ -93,7 +93,7 @@ Apple's runtime has no Compose engine, so `providers/apple_compose/` implements 
 
 Compose project names are validated as safe single path components (max 63 chars, alphanumeric start, `[A-Za-z0-9_.-]`).
 
-Health waits are bounded — up to 600 seconds per service and 900 seconds for one `up` — so a failing healthcheck cannot hang the UI indefinitely. Only arm64 images are accepted; Rosetta is never requested.
+Health waits are bounded: up to 600 seconds per service and 900 seconds for one `up`. A failing healthcheck cannot hang the UI indefinitely. Only arm64 images are accepted; Rosetta is never requested.
 
 ## Local domains and ports
 

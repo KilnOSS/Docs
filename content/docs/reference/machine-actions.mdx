@@ -1,6 +1,6 @@
 ---
 title: Linux machine actions
-description: Every kiln-engine machine action — arguments, defaults, validation, side effects, reply shapes, and machine-specific error codes.
+description: Every kiln-engine machine action, including arguments, defaults, validation, side effects, reply shapes, and machine-specific error codes.
 icon: Settings2
 ---
 
@@ -12,7 +12,7 @@ The `machine` namespace manages standalone Linux (Ubuntu 24.04 ARM64) QEMU guest
 kiln-engine machine <action> [arguments...]
 ```
 
-Every one-shot action prints one JSON object and exits `0`, or prints `{"error": "...", "code": "..."}` and exits `1`. Machine arguments are validated more strictly than the generic `target()` rule — most names must be DNS labels.
+Every one-shot action prints one JSON object and exits `0`, or prints `{"error": "...", "code": "..."}` and exits `1`. Machine arguments are validated more strictly than the generic `target()` rule. Most names must be DNS labels.
 
 ## Conventions
 
@@ -33,20 +33,20 @@ All mutations hold the shared `~/.kiln/machines/.lock` for the duration of the o
 | --- | --- | --- | --- |
 | [`list`](#list) | none | no | no |
 | [`catalog`](#catalog) | none | no | no |
-| [`create`](#create) | `<name> [cpus] [memoryMiB]` | — | no |
+| [`create`](#create) | `<name> [cpus] [memoryMiB]` | - | no |
 | [`clone`](#clone) | `<source> <new>` | source | no |
 | [`export`](#export) | `<name> <dest>` | yes | no |
-| [`import`](#import) | `<package> <name>` | — | no |
+| [`import`](#import) | `<package> <name>` | - | no |
 | [`snapshots`](#snapshots) | `<name>` | yes | no |
 | [`snapshot-create`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
 | [`snapshot-restore`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
 | [`snapshot-delete`](#snapshot-create-snapshot-restore-snapshot-delete) | `<name> <snapshot>` | yes | no |
-| [`devices`](#devices) | none | — | no |
+| [`devices`](#devices) | none | - | no |
 | [`set-passthrough`](#set-passthrough) | `<name> <usb\|""> <serial\|"">` | yes | no |
 | [`set-resources`](#set-resources) | `<name> <cpus> <memoryMiB>` | yes | no |
-| [`start`](#start) | `<name>` | — | **yes** |
-| [`stop`](#stop) | `<name> [--force]` | — | no |
-| [`delete`](#delete) | `<name> [--force]` | — | no |
+| [`start`](#start) | `<name>` | - | **yes** |
+| [`stop`](#stop) | `<name> [--force]` | - | no |
+| [`delete`](#delete) | `<name> [--force]` | - | no |
 | [`ssh-config`](#ssh-config) | `<name>` | no | no |
 | [`logs`](#logs) | `<name> [lines]` | no | no |
 
@@ -128,7 +128,7 @@ The destination directory is created `0700` and becomes a self-contained `.kiln-
 | `disk.qcow2` | `0600` | Rebased overlay whose backing file is `base.qcow2` (relative). |
 | `machine.json` | `0600` | Same schema as the source machine. |
 
-The host SSH private key is **not** included, and snapshots are not preserved. The guest filesystem — including `/home/ubuntu/.ssh/authorized_keys` inside the disk — is included. On any failure the partial package is removed.
+The host SSH private key is **not** included, and snapshots are not preserved. The guest filesystem is included, including `/home/ubuntu/.ssh/authorized_keys` inside the disk. On any failure the partial package is removed.
 
 ### `import`
 
@@ -168,7 +168,7 @@ kiln-engine machine snapshot-delete  <name> <snapshot>
 | `snapshot-restore` | Requires the snapshot to exist. | Reverts the disk to the snapshot (`-a`), **discarding every disk change made after it**. Reply `{"output": "Restored <name> to disk snapshot <snapshot>."}` |
 | `snapshot-delete` | Requires the snapshot to exist. | Deletes the snapshot (`-d`). Reply `{"output": "Deleted disk snapshot <snapshot> for <name>."}` |
 
-Snapshots capture disk state only — not memory, CPU registers, or device state.
+Snapshots capture disk state only. Memory, CPU registers, and device state are not saved.
 
 ## Devices and resources
 
@@ -184,8 +184,8 @@ kiln-engine machine set-passthrough <name> <usb vendor:product | ""> <serial /de
 
 Requires a stopped machine and exactly three arguments. Pass an empty string for either value to clear it. Both settings are stored in `machine.json` and applied on the next `start`.
 
-- **USB** — exactly `xxxx:xxxx` with four hex digits on each side of `:`, normalized to lowercase.
-- **Serial** — must start with `/dev/cu.`, contain no whitespace and no `..`, and resolve (without following symlinks) to an existing character device or symlink.
+- **USB:** exactly `xxxx:xxxx` with four hex digits on each side of `:`, normalized to lowercase.
+- **Serial:** must start with `/dev/cu.`, contain no whitespace and no `..`, and resolve (without following symlinks) to an existing character device or symlink.
 
 Reply: `{"items": [row], "output": "Device passthrough settings updated. They apply on the next start."}`
 
@@ -258,7 +258,7 @@ Host kiln-<name>
 kiln-engine machine logs <name> [lines]
 ```
 
-Reads only `serial.log` — never boots the machine. `lines` defaults to `200`; a supplied count is clamped to `1–5000` (non-numeric input is an error).
+Reads only `serial.log`. Never boots the machine. `lines` defaults to `200`; a supplied count is clamped to `1–5000` (non-numeric input is an error).
 
 At most the last 256 KiB of the file is read before splitting into lines. If no serial log exists yet the reply is `{"output": "No serial log yet for <name>."}`
 
