@@ -25,11 +25,14 @@ Open **Settings → Local Domains** (`⌘,`) and turn on **Enable automatic cont
 
 | Service | Address | Notes |
 | --- | --- | --- |
-| HTTP proxy | `http://127.0.0.1:18080` (default, editable) | Routes by `Host` header: `<container>.kiln.local` → the container's published port. |
-| HTTPS proxy | `https://127.0.0.1:18443` | TLS listener using Kiln's local leaf certificate. |
+| HTTP proxy | `http://127.0.0.1:18080` (default, editable) | Routes by `Host` header: `<container>.<base>` or `<port>.<container>.<base>` → the container's published port. |
+| HTTPS proxy | `https://127.0.0.1:18443` (default, editable) | TLS listener using Kiln's local leaf certificate. |
 | DNS responder | `127.0.0.1:15353` | Answers `A 127.0.0.1` only for names Kiln knows. |
 
-- The HTTP proxy port can be changed in Settings. The HTTPS and DNS ports are fixed.
+- The base domain (default `kiln.local`), HTTP proxy port, and HTTPS proxy port can all be changed in Settings. The DNS port is fixed.
+- Setting the HTTP port to `80` and HTTPS port to `443` produces port-less preview URLs (for example `http://web.kiln.local` and `https://web.kiln.local`).
+- Multi-port containers register `<port>.<container>.<base>` DNS entries and show clickable HTTP and HTTPS preview links for each published port in Settings.
+- Custom base domains are also used for `/etc/resolver/<base>` and the generated wildcard certificate (`*.<base>` and `<base>`).
 - Once the proxy is running, Settings lists each container domain (for example `web.kiln.local`) with clickable HTTP and HTTPS links.
 - Names come from container names. A container named `web` is served at `web.kiln.local`. Names are validated as host labels; invalid names aren't listed.
 - Stopping or removing the container makes its name return an error ("No running container is published as …").
