@@ -12,7 +12,7 @@ Kiln currently publishes **pre-release developer builds** only. There is no auto
 
 | Place | Current value | Notes |
 | --- | --- | --- |
-| `app/Info.plist` | `CFBundleShortVersionString` `0.2.4`, `CFBundleVersion` `8` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
+| `app/Info.plist` | `CFBundleShortVersionString` `0.2.5`, `CFBundleVersion` `9` | Drives the bundle version, `package.sh` output names, and the `v*` release tag convention. |
 | `engine/Cargo.toml` | `kiln-engine` `0.3.0` | Engine crate version, versioned independently of the app bundle. |
 | `CHANGELOG.md` | Keep a Changelog, `0.x` pre-release | Document notable changes under `Unreleased` and move them on release. |
 
@@ -51,8 +51,8 @@ With `KILN_NOTARY_PROFILE` set, `package.sh` refuses to run unless `.build/Kiln.
 ### Tag and push
 
 ```sh title="Publish a release"
-git tag v0.2.4
-git push origin v0.2.4
+git tag v0.2.5
+git push origin v0.2.5
 ```
 
 Any `v*` tag triggers the release workflow.

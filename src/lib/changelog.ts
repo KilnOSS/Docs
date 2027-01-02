@@ -15,6 +15,20 @@ export interface KilnChangelogEntry extends ChangelogEntry {
  */
 export const changelogEntries: KilnChangelogEntry[] = [
   {
+    id: 'v0.2.5',
+    title: '0.2.5 — Dev Container features and down action',
+    date: new Date('2027-01-02T00:00:00Z'),
+    url: `${links.releases}/tag/v0.2.5`,
+    versions: [{ name: 'kiln', version: '0.2.5' }],
+    tags: ['Pre-release'],
+    content: `Dev Container \`features\` support and a \`down\` action to stop and remove only a workspace's container.
+
+### Added
+
+- **Dev Container \`features\`:** local feature folders and remote OCI feature artifacts (\`ghcr.io/devcontainers/features/...\`) are validated, staged, and installed in a generated Dockerfile layer on top of the base image on both providers. Options become upper-cased environment variables for each \`install.sh\`; metadata \`containerEnv\` becomes \`ENV\` lines. \`false\` disables a feature. Multi-feature \`installsAfter\`/\`installsBefore\` ordering hints are reported as a warning and not yet honored.
+- **Dev Container \`down\` action:** \`kiln-engine devcontainer down <path> [apple|docker]\`, plus the \`devcontainer-down\` provider spellings and a **Down…** button in the Dev Containers sheet behind a destructive confirmation. Stops and removes only that workspace's container, rolls back its Docker port forwards, keeps volumes and images, and is idempotent when the container is already gone.`,
+  },
+  {
     id: 'v0.2.4',
     title:
       '0.2.4 — Dev Containers in the app, VM recovery hardening, and sixteen live share roots',

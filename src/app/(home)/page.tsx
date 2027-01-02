@@ -116,7 +116,7 @@ const docsTracks = [
   {
     number: '04',
     title: 'Changelog',
-    description: 'What shipped in 0.2.4 and earlier releases.',
+    description: 'What shipped in 0.2.5 and earlier releases.',
     href: '/changelog',
   },
 ];
@@ -148,7 +148,7 @@ export default function HomePage() {
               rel="noreferrer noopener"
               className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground shadow-sm transition-all hover:opacity-90"
             >
-              Download v0.2.4
+              Download v0.2.5
               <ArrowRight className="size-4" />
             </a>
             <Link
@@ -200,7 +200,7 @@ export default function HomePage() {
             </div>
             <figcaption className="mt-3 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px] text-fd-muted-foreground">
               <span>Containers on Apple Container</span>
-              <span>Kiln 0.2.4</span>
+              <span>Kiln 0.2.5</span>
             </figcaption>
           </figure>
         </div>
@@ -442,7 +442,7 @@ export default function HomePage() {
               rel="noreferrer noopener"
               className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground shadow-sm transition-opacity hover:opacity-90"
             >
-              Download v0.2.4
+              Download v0.2.5
               <ArrowRight className="size-4" />
             </a>
             <a

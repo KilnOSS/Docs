@@ -40,7 +40,7 @@ export const docTracks: DocTrack[] = [
     id: 'changelog',
     group: 'project',
     title: 'Project / Changelog',
-    description: 'What shipped in 0.2.4 and earlier releases.',
+    description: 'What shipped in 0.2.5 and earlier releases.',
     href: '/changelog',
     icon: ScrollText,
   },

@@ -62,7 +62,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
           >
             <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
               <span className="size-1.5 rounded-full bg-fd-primary" aria-hidden="true" />
-              <span className="font-semibold">Kiln v0.2.4 pre-release</span>
+              <span className="font-semibold">Kiln v0.2.5 pre-release</span>
               <span className="text-fd-muted-foreground max-sm:hidden">
                 is out for Apple Silicon.
               </span>
