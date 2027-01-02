@@ -204,3 +204,7 @@ The pre-release developer build requires Apple Silicon and macOS 14+. The app is
 - The Docker VM is a single-user trust boundary, not a sandbox for hostile code: a compose file runs with root in the guest, and the guest can reach host loopback services through QEMU user-mode networking. See [docs/SECURITY.md](${links.github}/blob/main/docs/SECURITY.md).`,
   },
 ];
+
+export const latestRelease = changelogEntries[0];
+export const latestVersion =
+  latestRelease.versions?.[0]?.version ?? latestRelease.id.replace(/^v/, '');
