@@ -15,6 +15,24 @@ export interface KilnChangelogEntry extends ChangelogEntry {
  */
 export const changelogEntries: KilnChangelogEntry[] = [
   {
+    id: 'v0.2.6',
+    title: '0.2.6 — Local domains upgrades, performance fixes, and new workflows',
+    date: new Date('2027-01-02T00:00:00Z'),
+    url: `${links.releases}/tag/v0.2.6`,
+    versions: [{ name: 'kiln', version: '0.2.6' }],
+    tags: ['Pre-release'],
+    content: `Custom base domains, per-port preview links, configurable HTTPS ports, and engine/app performance improvements.
+
+### Added
+
+- **Local domains upgrades:** per-port subdomain routing (\`<port>.<container>.<base>\`), multi-port DNS registration, custom base domain support wired through \`DomainHost\`, \`ProxyServer\`, DNS, cert \`CN\`/\`SAN\`, and \`/etc/resolver/<base>\`, clickable/copyable per-port preview links in Settings, and configurable HTTPS port with port-less URLs for HTTP \`80\` / HTTPS \`443\`.
+- **New GitHub workflows:** \`cargo audit\` (\`security.yml\`), stale management (\`stale.yml\`), PR auto-labeler (\`labeler.yml\`), first-time contributor welcome (\`welcome.yml\`), and changelog-driven release notes in \`release.yml\`.
+
+### Changed
+
+- **Engine & app performance:** skipped Compose tar/SSH upload for read-only/control verbs, batched QMP port forwards, probed bind-mount cache before creating temp dirs, streamed \`docker build\` context lists via \`BufWriter\`, stopped \`Workspace\` from observing \`DomainsProxy.shared\`, batched \`PTYSession\` output callbacks, dropped \`withAnimation\` on \`LogSheet\` tail scroll, added \`dirtyRect\` culling in \`TerminalView\`, and cached filtered K8s logs in \`PodLogSheet\`.`,
+  },
+  {
     id: 'v0.2.5',
     title: '0.2.5 — Dev Container features and down action',
     date: new Date('2027-01-02T00:00:00Z'),
